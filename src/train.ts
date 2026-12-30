@@ -15,15 +15,25 @@ const PROMOTIONS = [
   ['n', 'knight'],
 ] as const;
 
+const SPEAKER = 'M4 9v6h4l5 4V5L8 9z';
+const WAVES = 'M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11';
+const CROSS = 'M17 9.5l5 5M22 9.5l-5 5';
+
 function soundButton(): HTMLElement {
-  const label = () => (isMuted() ? 'Sound off' : 'Sound on');
-  const button = h('button', { className: 'quiet sound' }, label());
+  const button = h('button', { className: 'quiet sound', 'aria-label': 'Sound' });
+  const show = () => {
+    const muted = isMuted();
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SPEAKER}" fill="currentColor"/><path d="${muted ? CROSS : WAVES}"/></svg>`;
+    button.setAttribute('aria-pressed', String(!muted));
+    button.title = muted ? 'Turn sound on' : 'Turn sound off';
+  };
   button.onclick = () => {
     setMuted(!isMuted());
-    button.textContent = label();
+    show();
     unlockSound();
     playMove(false);
   };
+  show();
   return button;
 }
 
@@ -100,12 +110,12 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     const boardWrap = h('div', { className: 'board-wrap' }, boardEl);
     const feedback = h('p', { className: 'feedback', role: 'status' }, '');
     const actions = h('div', { className: 'row' });
-    const details = h('p', { className: 'muted details' });
+    const saveError = h('p', { className: 'error', role: 'alert' });
     app().className = 'train';
     app().replaceChildren(
       header(`${ready || waiting} left${waiting && ready ? ` · ${waiting} to retry` : ''}`),
       boardWrap,
-      h('div', { className: 'panel' }, feedback, actions, details),
+      h('div', { className: 'panel' }, feedback, actions, saveError),
     );
 
     ground = Chessground(boardEl, {
@@ -150,7 +160,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       try {
         await store.saveAttempt(item, { setId: set.id, puzzleId: puzzle.id, at: now, outcome, ms: Math.round(thinkingTime()), retry });
       } catch {
-        details.textContent = 'This result could not be saved. The device may be out of storage.';
+        saveError.textContent = 'This result could not be saved. The device may be out of storage.';
       }
     }
 
@@ -234,14 +244,6 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       const button = h('button', { className: 'primary', onclick: () => next(early) }, 'Next puzzle');
       actions.replaceChildren(button);
       button.focus({ preventScroll: true });
-      const themes = puzzle.themes
-        .split(' ')
-        .map((t) => t.replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase())
-        .join(', ');
-      details.replaceChildren(
-        `Rated ${puzzle.rating} · ${themes} · `,
-        h('a', { href: `https://lichess.org/training/${encodeURIComponent(puzzle.id)}`, target: '_blank', rel: 'noopener' }, 'View on Lichess'),
-      );
     }
 
     actions.append(

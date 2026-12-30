@@ -39,7 +39,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 header .quiet { padding-left: 0; }
-header .sound { padding-right: 0; font-size: 0.9rem; }
+header .sound { width: 44px; padding: 10px; margin-right: -10px; }
+.sound svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* Keep the board and the controls on one screen, also in landscape. */
 .board-wrap { position: relative; width: min(100%, calc(100dvh - 230px)); min-width: 240px; margin: 0 auto; }
 .board { width: 100%; aspect-ratio: 1; }
@@ -47,7 +48,6 @@ header .sound { padding-right: 0; font-size: 0.9rem; }
 .feedback { font-size: 1.1rem; font-weight: 600; }
 .feedback.good { color: var(--good); }
 .feedback.bad { color: var(--bad); }
-.details { margin-top: 12px; }
 .promotion { position: absolute; inset: 0; z-index: 20; width: auto; height: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; align-content: center; background: rgb(0 0 0 / 0.6); }
 .promotion button { background: #d9c9a8; }
 .promotion button.quiet { color: #1c2321; }
