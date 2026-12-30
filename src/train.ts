@@ -3,9 +3,9 @@ import type { Api } from '@lichess-org/chessground/api';
 import type { Key } from '@lichess-org/chessground/types';
 import { addMissingLeads } from './catalog';
 import { app, h } from './dom';
-import { leadIn, PuzzleRun } from './puzzle';
+import { leadIn, PuzzleRun, type LeadIn } from './puzzle';
 import { buildQueue, record, type Outcome } from './schedule';
-import { leadMoves } from './settings';
+import { leadMoves, MAX_LEAD_MOVES, setLeadMoves } from './settings';
 import { isMuted, playMove, setMuted, unlockSound } from './sound';
 import * as store from './store';
 
@@ -21,11 +21,13 @@ const SPEAKER = 'M4 9v6h4l5 4V5L8 9z';
 const WAVES = 'M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11';
 const CROSS = 'M17 9.5l5 5M22 9.5l-5 5';
 
+const BACK = 'M15 5l-7 7 7 7';
+const FORWARD = 'M9 5l7 7-7 7';
 const FLIP = 'M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4';
 
-function flipButton(flip: () => void): HTMLElement {
-  const button = h('button', { className: 'quiet icon', 'aria-label': 'Flip board', title: 'Flip board', onclick: flip });
-  button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${FLIP}"/></svg>`;
+function iconButton(path: string, label: string, onclick: () => void, className = 'icon') {
+  const button = h('button', { className, 'aria-label': label, title: label, onclick });
+  button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
   return button;
 }
 
@@ -132,7 +134,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     const saveError = h('p', { className: 'error', role: 'alert' });
     app().className = 'train';
     app().replaceChildren(
-      header(`${ready || waiting} left${waiting && ready ? ` · ${waiting} to retry` : ''}`, flipButton(() => ground?.toggleOrientation())),
+      header(`${ready || waiting} left${waiting && ready ? ` · ${waiting} to retry` : ''}`, iconButton(FLIP, 'Flip board', () => ground?.toggleOrientation(), 'quiet icon')),
       boardWrap,
       h('div', { className: 'panel' }, feedback, actions, saveError),
     );
@@ -277,10 +279,26 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     const solutionButton = h('button', { onclick: () => active && !busy && showSolution() }, 'Show solution');
 
     /** Shows the earlier position and the moves to follow mentally. This counts as thinking time: the tactic can be solved from here. */
-    function showLead(notation: string[]) {
+    function showLead(lead: LeadIn) {
       say(`Follow these moves in your head. You play ${player}.`);
-      const list = h('p', { className: 'notation' }, ...notation.flatMap((move) => [h('span', {}, move), ' ']));
-      feedback.after(list);
+      const list = h('p', { className: 'notation' });
+      // Below the buttons, so they stay in place as the list grows.
+      actions.after(list);
+      /** Also changes the setting, so the next puzzles start as far back. */
+      const goTo = (moves: number) => {
+        setLeadMoves(moves);
+        lead = leadIn(puzzle, moves)!;
+        board.set({ fen: lead.fen });
+        show();
+      };
+      const back = iconButton(BACK, 'Start one move earlier', () => goTo(lead.moves + 1));
+      const forward = iconButton(FORWARD, 'Start one move later', () => goTo(lead.moves - 1));
+      const show = () => {
+        list.replaceChildren(...lead.notation.flatMap((move) => [h('span', {}, move), ' ']));
+        back.disabled = !lead.hasEarlier || lead.moves >= MAX_LEAD_MOVES;
+        forward.disabled = lead.moves <= 1;
+      };
+      show();
       const start = () => {
         list.remove();
         actions.replaceChildren(solutionButton);
@@ -289,7 +307,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
         say(prompt);
       };
       const button = h('button', { className: 'primary', onclick: start }, "I'm ready");
-      actions.append(button);
+      actions.append(back, forward, button);
       button.focus({ preventScroll: true });
     }
 
@@ -299,7 +317,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       document.removeEventListener('visibilitychange', onVisibility);
       leave = () => {};
     };
-    if (lead) showLead(lead.notation);
+    if (lead) showLead(lead);
     else {
       actions.append(solutionButton);
       say(`You play ${player}.`);

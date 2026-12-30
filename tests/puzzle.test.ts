@@ -61,12 +61,14 @@ test('the lead-in goes back the given moves and ends with the opponent move', ()
   const lead = leadIn(withLead, 2)!;
   expect(lead.notation).toEqual(['2... Nc6', '3. Bb5 a6', '4. Ba4']);
   expect(lead.fen).toBe('rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2');
+  expect(lead).toMatchObject({ moves: 2, hasEarlier: true });
 });
 
 test('the lead-in stops at the start of the game', () => {
   const lead = leadIn(withLead, 10)!;
   expect(lead.fen).toBe(START);
   expect(lead.notation).toEqual(['1. e4 e5', '2. Nf3 Nc6', '3. Bb5 a6', '4. Ba4']);
+  expect(lead).toMatchObject({ moves: 4, hasEarlier: false });
 });
 
 test('there is no lead-in when it is off or the moves are unknown', () => {

@@ -40,7 +40,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 header .quiet { padding-left: 0; }
 header .tools { display: flex; margin-right: -10px; }
-header .icon { width: 44px; padding: 10px; }
+.icon { width: 44px; padding: 9px; }
 .icon svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* Keep the board and the controls on one screen, also in landscape. */
 .board-wrap { position: relative; width: min(100%, calc(100dvh - 230px)); min-width: 240px; margin: 0 auto; }
@@ -49,7 +49,7 @@ header .icon { width: 44px; padding: 10px; }
 .feedback { font-size: 1.1rem; font-weight: 600; }
 .feedback.good { color: var(--good); }
 .feedback.bad { color: var(--bad); }
-.notation { margin-top: 8px; font-size: 1.15rem; line-height: 1.7; font-variant-numeric: tabular-nums; }
+.notation { margin-top: 12px; font-size: 1.15rem; line-height: 1.7; font-variant-numeric: tabular-nums; }
 .notation span { white-space: nowrap; margin-right: 8px; }
 .options label { margin: 12px 0 8px; }
 .promotion { position: absolute; inset: 0; z-index: 20; width: auto; height: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; align-content: center; background: rgb(0 0 0 / 0.6); }
@@ -85,5 +85,5 @@ header .icon { width: 44px; padding: 10px; }
   }
   #app.train header { grid-column: 1 / -1; }
   #app.train .board-wrap { width: 100%; margin: 0; }
-  #app.train .panel { margin-top: 0; align-self: center; }
+  #app.train .panel { margin-top: calc(var(--board) * 0.35); }
 }
