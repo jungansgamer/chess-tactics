@@ -19,6 +19,7 @@ Every push to `main` is tested and published to GitHub Pages.
 - Failed (any wrong move, or solution shown): again after 10 minutes, then the next day.
 - Solved: intervals grow from days to months, using FSRS.
 - Solved slowly (over the set's time limit): shorter intervals than a quick solve.
+- Retry button after a puzzle: practice only, it does not change the schedule.
 
 ## Puzzles
 

@@ -100,12 +100,13 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     }
   }
 
-  function present(item: store.Item, ready: number, waiting: number, early: boolean) {
+  /** With `replay`, shows a puzzle again, from the given side, without recording the result. */
+  function present(item: store.Item, ready: number, waiting: number, early: boolean, replay?: 'white' | 'black') {
     const { puzzle } = item;
     const run = new PuzzleRun(puzzle);
     const lead = leadIn(puzzle, leadMoves());
     const player = run.chess.turn() === 'w' ? 'black' : 'white';
-    let recorded = false;
+    let recorded = replay !== undefined;
     let active = true;
     let busy = true;
     const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -139,7 +140,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     ground = Chessground(boardEl, {
       fen: lead?.fen ?? puzzle.fen,
       // Random, so tactics are learned from both sides of the board.
-      orientation: Math.random() < 0.5 ? 'white' : 'black',
+      orientation: replay ?? (Math.random() < 0.5 ? 'white' : 'black'),
       movable: { free: false, color: undefined, showDests: true, events: { after: onMove } },
       premovable: { enabled: false },
       drawable: { enabled: true },
@@ -238,7 +239,8 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       const slow = thinkingTime() > set.slowSeconds * 1000;
       const failed = recorded;
       void save(slow ? 'slow' : 'solved');
-      if (failed) say('Solved, but not on the first try. It will come back soon.');
+      if (replay) say('Solved! Only your first attempt counts.', 'good');
+      else if (failed) say('Solved, but not on the first try. It will come back soon.');
       else say(slow ? 'Solved, slowly. It will come back a bit sooner.' : 'Solved!', 'good');
       showResult();
     }
@@ -261,7 +263,13 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
 
     function showResult() {
       const button = h('button', { className: 'primary', onclick: () => next(early) }, 'Next puzzle');
-      actions.replaceChildren(button);
+      const retry = () => {
+        leave();
+        const side = board.state.orientation;
+        board.destroy();
+        present(item, ready, waiting, early, side);
+      };
+      actions.replaceChildren(button, h('button', { onclick: retry }, 'Retry'));
       button.focus({ preventScroll: true });
     }
 
