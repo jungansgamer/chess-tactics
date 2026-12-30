@@ -1,8 +1,6 @@
-import { render, WOODS } from './wood';
+import { CAPTURE, MOVE, render } from './wood';
 
 const MUTED_KEY = 'muted';
-
-const WOOD = WOODS['B. Solid wooden board'];
 
 let context: AudioContext | undefined;
 const buffers = new Map<boolean, AudioBuffer>();
@@ -19,7 +17,7 @@ export function unlockSound(): void {
 function buffer(ctx: AudioContext, capture: boolean): AudioBuffer {
   let made = buffers.get(capture);
   if (!made) {
-    const samples = render(capture ? WOOD.capture : WOOD.move, ctx.sampleRate, capture ? 0.7 : 0.5);
+    const samples = render(capture ? CAPTURE : MOVE, ctx.sampleRate, capture ? 0.7 : 0.5);
     made = ctx.createBuffer(1, samples.length, ctx.sampleRate);
     made.copyToChannel(samples, 0);
     buffers.set(capture, made);
