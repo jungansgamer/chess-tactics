@@ -1,0 +1,25 @@
+import type { Puzzle } from './puzzle';
+
+export interface Band {
+  band: number;
+  count: number;
+}
+
+async function getJson<T>(file: string): Promise<T> {
+  const response = await fetch(`${import.meta.env.BASE_URL}puzzles/${file}`);
+  if (!response.ok) throw new Error(`Could not load puzzles (${response.status}).`);
+  return response.json();
+}
+
+export const loadBands = () => getJson<Band[]>('index.json');
+
+/** Picks `size` random puzzles rated from `min` up to, not including, `max`. */
+export async function pickPuzzles(min: number, max: number, size: number): Promise<Puzzle[]> {
+  const bands = (await loadBands()).filter((b) => b.band >= min && b.band < max);
+  const pool = (await Promise.all(bands.map((b) => getJson<Puzzle[]>(`${b.band}.json`)))).flat();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, size);
+}

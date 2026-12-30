@@ -1,0 +1,35 @@
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+export default defineConfig({
+  base: './',
+  plugins: [
+    VitePWA({
+      registerType: 'autoUpdate',
+      manifest: {
+        name: 'Chess Tactics',
+        short_name: 'Tactics',
+        description: 'Chess puzzles with spaced repetition',
+        display: 'standalone',
+        background_color: '#1c2321',
+        theme_color: '#1c2321',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,png}', 'puzzles/index.json'],
+        // Bands are cached the first time a set uses them.
+        runtimeCaching: [
+          {
+            urlPattern: /\/puzzles\/\d+\.json$/,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'puzzles', cacheableResponse: { statuses: [200] } },
+          },
+        ],
+      },
+    }),
+  ],
+});

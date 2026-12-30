@@ -1,0 +1,31 @@
+# Chess Tactics
+
+An installable, offline-capable web app for chess puzzles in a rating range, scheduled with spaced repetition.
+**[Open the app](https://jungansgamer.github.io/chess-tactics/)**
+
+All progress stays in the browser (IndexedDB). There is no backend.
+
+```
+npm install
+npm run dev      # development server
+npm test
+npm run build    # static site in dist/, host it on any HTTPS server
+```
+
+Every push to `main` is tested and published to GitHub Pages.
+
+## Scheduling
+
+- Failed (any wrong move, or solution shown): again after 10 minutes, then the next day.
+- Solved: intervals grow from days to months, using FSRS.
+- Solved slowly (over the set's time limit): shorter intervals than a quick solve.
+
+## Puzzles
+
+`public/puzzles` holds up to 1000 puzzles per 100 rating points, taken from the
+[Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0). To refresh them, download
+`lichess_db_puzzle.csv.zst` into `data-raw/` and run `npm run puzzles`. Existing sets keep their own copy.
+
+## License
+
+GPL-3.0-or-later, because the board is [chessground](https://github.com/lichess-org/chessground).

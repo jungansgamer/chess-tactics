@@ -1,0 +1,261 @@
+import { Chessground } from '@lichess-org/chessground';
+import type { Api } from '@lichess-org/chessground/api';
+import type { Key } from '@lichess-org/chessground/types';
+import { app, h } from './dom';
+import { PuzzleRun } from './puzzle';
+import { buildQueue, record, type Outcome } from './schedule';
+import { isMuted, playMove, setMuted, unlockSound } from './sound';
+import * as store from './store';
+
+const REPLY_DELAY = 450;
+const PROMOTIONS = [
+  ['q', 'queen'],
+  ['r', 'rook'],
+  ['b', 'bishop'],
+  ['n', 'knight'],
+] as const;
+
+function soundButton(): HTMLElement {
+  const label = () => (isMuted() ? 'Sound off' : 'Sound on');
+  const button = h('button', { className: 'quiet sound' }, label());
+  button.onclick = () => {
+    setMuted(!isMuted());
+    button.textContent = label();
+    unlockSound();
+    playMove(false);
+  };
+  return button;
+}
+
+export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): Promise<void> {
+  unlockSound();
+  const items = await store.listItems(set.id);
+  let ground: Api | undefined;
+  /** Stops the timers and key handler of the puzzle being left. */
+  let leave = () => {};
+
+  const exit = () => {
+    leave();
+    ground?.destroy();
+    void goHome();
+  };
+  const header = (status: string) =>
+    h('header', {}, h('button', { className: 'quiet', onclick: exit }, '← Sets'), h('span', { className: 'muted' }, status), soundButton());
+
+  function next(early = false) {
+    leave();
+    ground?.destroy();
+    ground = undefined;
+    const queue = buildQueue(items, set.newPerDay, new Date());
+    const item = queue.ready[0] ?? (early ? queue.waiting[0] : undefined);
+    if (item) present(item, queue.ready.length, queue.waiting.length, early);
+    else finished(queue.waiting);
+  }
+
+  function finished(waiting: store.Item[]) {
+    app().className = 'done';
+    const time = waiting[0]?.progress.retryAt!.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    app().replaceChildren(
+      header(set.name),
+      h('h1', {}, waiting.length ? 'Almost done' : 'Done for today'),
+      h(
+        'p',
+        {},
+        waiting.length
+          ? `${waiting.length} failed ${waiting.length === 1 ? 'puzzle comes' : 'puzzles come'} back from ${time}.`
+          : 'No more puzzles are due in this set. Come back tomorrow.',
+      ),
+      waiting.length ? h('button', { className: 'primary', onclick: () => next(true) }, 'Retry now') : h('button', { className: 'primary', onclick: exit }, 'Back to sets'),
+    );
+    if (waiting.length) {
+      const timer = setTimeout(next, Math.max(0, waiting[0].progress.retryAt!.getTime() - Date.now()) + 500);
+      leave = () => clearTimeout(timer);
+    }
+  }
+
+  function present(item: store.Item, ready: number, waiting: number, early: boolean) {
+    const { puzzle } = item;
+    const run = new PuzzleRun(puzzle);
+    const player = run.chess.turn() === 'w' ? 'black' : 'white';
+    let recorded = false;
+    let active = true;
+    let busy = true;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const later = (fn: () => void, ms = REPLY_DELAY) => {
+      const t = setTimeout(() => (timers.delete(t), fn()), ms);
+      timers.add(t);
+    };
+
+    // Thinking time only counts while the app is visible.
+    let elapsed = 0;
+    let since = performance.now();
+    const onVisibility = () => {
+      if (document.hidden) elapsed += performance.now() - since;
+      since = performance.now();
+    };
+    const thinkingTime = () => elapsed + (document.hidden ? 0 : performance.now() - since);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    const boardEl = h('div', { className: 'board' });
+    const boardWrap = h('div', { className: 'board-wrap' }, boardEl);
+    const feedback = h('p', { className: 'feedback', role: 'status' }, '');
+    const actions = h('div', { className: 'row' });
+    const details = h('p', { className: 'muted details' });
+    app().className = 'train';
+    app().replaceChildren(
+      header(`${ready || waiting} left${waiting && ready ? ` · ${waiting} to retry` : ''}`),
+      boardWrap,
+      h('div', { className: 'panel' }, feedback, actions, details),
+    );
+
+    ground = Chessground(boardEl, {
+      fen: puzzle.fen,
+      orientation: player,
+      movable: { free: false, color: undefined, showDests: true, events: { after: onMove } },
+      premovable: { enabled: false },
+      drawable: { enabled: true },
+      animation: { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200 },
+    });
+    const board = ground;
+
+    function say(text: string, kind = '') {
+      feedback.textContent = text;
+      feedback.className = `feedback ${kind}`;
+    }
+
+    let lastMove: Key[] = [];
+    /** Shows the current position. After a rejected move this also restores the previous highlight. */
+    function sync(played?: string) {
+      if (played) {
+        lastMove = [played.slice(0, 2), played.slice(2, 4)] as Key[];
+        playMove(run.lastMoveWasCapture());
+      }
+      const turn = run.chess.turn() === 'w' ? 'white' : 'black';
+      const canMove = !busy && !run.solved;
+      board.set({
+        fen: run.chess.fen(),
+        turnColor: turn,
+        check: run.chess.inCheck(),
+        lastMove,
+        movable: { color: canMove ? player : undefined, dests: canMove ? (run.destinations() as Map<Key, Key[]>) : new Map() },
+      });
+    }
+
+    async function save(outcome: Outcome) {
+      if (recorded) return;
+      recorded = true;
+      const now = new Date();
+      const retry = item.progress.retryAt !== null;
+      item.progress = record(item.progress, outcome, now);
+      try {
+        await store.saveAttempt(item, { setId: set.id, puzzleId: puzzle.id, at: now, outcome, ms: Math.round(thinkingTime()), retry });
+      } catch {
+        details.textContent = 'This result could not be saved. The device may be out of storage.';
+      }
+    }
+
+    function opponentMove(prompt: string) {
+      busy = true;
+      sync();
+      later(() => {
+        const move = run.advance();
+        busy = false;
+        sync(move);
+        say(prompt);
+      });
+    }
+
+    function onMove(from: Key, to: Key) {
+      if (run.isPromotion(from, to)) choosePromotion(from, to);
+      else attempt(from + to);
+    }
+
+    function choosePromotion(from: Key, to: Key) {
+      const close = (action: () => void) => () => {
+        overlay.remove();
+        action();
+      };
+      const overlay = h(
+        'div',
+        { className: 'promotion cg-wrap', role: 'dialog', 'aria-label': 'Promote to' },
+        ...PROMOTIONS.map(([letter, role]) => {
+          const piece = document.createElement('piece');
+          piece.className = `${role} ${player}`;
+          return h('button', { 'aria-label': role, onclick: close(() => attempt(from + to + letter)) }, piece);
+        }),
+        h('button', { className: 'quiet', onclick: close(() => sync()) }, 'Cancel'),
+      );
+      boardWrap.append(overlay);
+      overlay.querySelector('button')!.focus();
+    }
+
+    function attempt(uci: string) {
+      const result = run.play(uci);
+      if (result === 'wrong') {
+        void save('failed');
+        sync();
+        say('Not the best move. Try again.', 'bad');
+      } else if (result === 'correct') {
+        say('Good move.', 'good');
+        sync(uci);
+        opponentMove('Keep going.');
+      } else {
+        sync(uci);
+        finish();
+      }
+    }
+
+    function finish() {
+      const slow = thinkingTime() > set.slowSeconds * 1000;
+      const failed = recorded;
+      void save(slow ? 'slow' : 'solved');
+      if (failed) say('Solved, but not on the first try. It will come back soon.');
+      else say(slow ? 'Solved, slowly. It will come back a bit sooner.' : 'Solved!', 'good');
+      showResult();
+    }
+
+    function showSolution() {
+      boardWrap.querySelector('.promotion')?.remove();
+      void save('failed');
+      busy = true;
+      sync();
+      actions.replaceChildren();
+      say('Here is the solution.');
+      const step = () => {
+        const move = run.advance();
+        sync(move);
+        if (run.solved) showResult();
+        else later(step, 900);
+      };
+      later(step);
+    }
+
+    function showResult() {
+      const button = h('button', { className: 'primary', onclick: () => next(early) }, 'Next puzzle');
+      actions.replaceChildren(button);
+      button.focus({ preventScroll: true });
+      const themes = puzzle.themes
+        .split(' ')
+        .map((t) => t.replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase())
+        .join(', ');
+      details.replaceChildren(
+        `Rated ${puzzle.rating} · ${themes} · `,
+        h('a', { href: `https://lichess.org/training/${encodeURIComponent(puzzle.id)}`, target: '_blank', rel: 'noopener' }, 'View on Lichess'),
+      );
+    }
+
+    actions.append(
+      h('button', { onclick: () => active && !busy && showSolution() }, 'Show solution'),
+    );
+    leave = () => {
+      active = false;
+      timers.forEach(clearTimeout);
+      document.removeEventListener('visibilitychange', onVisibility);
+      leave = () => {};
+    };
+    say(`You play ${player}.`);
+    opponentMove(`Find the best move for ${player}.`);
+  }
+
+  next();
+}
