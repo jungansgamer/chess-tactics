@@ -7,8 +7,8 @@ import { readLines, SOURCE } from './dump.mjs';
 const DIR = 'public/puzzles';
 const LINKS = 'data-raw/links.json';
 const GAMES = 'data-raw/games.txt';
-// With the opponent's move that starts the puzzle, this makes 10 full moves.
-const PLIES = 19;
+// With the opponent's move that starts the puzzle, this makes 8 full moves (MAX_LEAD_MOVES in the app).
+const PLIES = 15;
 const BATCH = 300;
 
 const files = readdirSync(DIR).filter((f) => /^\d+\.json$/.test(f));

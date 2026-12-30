@@ -5,7 +5,7 @@ import * as store from '../src/store';
 
 const now = new Date(2026, 0, 5, 12);
 const set = (id: string) => ({ id, name: id, min: 1400, max: 1600, newPerDay: 10, slowSeconds: 60, createdAt: now });
-const puzzle = (id: string) => ({ id, fen: 'f', moves: 'm', rating: 1500, themes: 't' });
+const puzzle = (id: string) => ({ id, fen: 'f', moves: 'm', rating: 1500 });
 
 test('progress survives export, delete and import', async () => {
   await store.createSet(set('a'), [puzzle('2'), puzzle('1')]);

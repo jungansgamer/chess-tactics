@@ -6,7 +6,6 @@ export interface Puzzle {
   /** UCI moves separated by spaces. The first one is the opponent's. */
   moves: string;
   rating: number;
-  themes: string;
   /** The game's last moves before `fen` (UCI, separated by spaces) and the position they start from. */
   lead?: { fen: string; moves: string };
 }

@@ -50,11 +50,11 @@ for (const line of readLines(SOURCE)) {
     if (!line.startsWith(HEADER)) throw new Error(`Unexpected CSV header: ${line}`);
     continue;
   }
-  const [id, fen, moves, ratingText, deviation, popularity, plays, themes] = line.split(',');
+  const [id, fen, moves, ratingText, deviation, popularity, plays] = line.split(',');
   const rating = +ratingText;
   const band = bands.get(Math.floor(rating / 100) * 100);
   if (!band || +deviation > 100) continue;
-  const item = { id, fen, moves, rating, themes };
+  const item = { id, fen, moves, rating };
   if (+popularity >= 90 && +plays >= 1000) offer(band.good, item);
   else if (+popularity >= 75 && +plays >= 50) offer(band.fallback, item);
 }

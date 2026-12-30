@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { leadIn, PuzzleRun } from '../src/puzzle';
 
-const base = { id: 'x', rating: 1500, themes: '' };
+const base = { id: 'x', rating: 1500 };
 // Black pushes a pawn, then both Ra8 and Rb8 are back-rank mates; only Ra8 is listed.
 const twoMates = { ...base, fen: '6k1/5ppp/8/7p/8/8/8/RR4K1 b - - 0 1', moves: 'h5h4 a1a8' };
 const longLine = { ...base, fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', moves: 'e7e5 g1f3 b8c6 f1b5' };
