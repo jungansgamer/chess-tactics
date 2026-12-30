@@ -26,6 +26,9 @@ Every push to `main` is tested and published to GitHub Pages.
 [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0). To refresh them, download
 `lichess_db_puzzle.csv.zst` into `data-raw/` and run `npm run puzzles`. Existing sets keep their own copy.
 
+The moves before each puzzle come from its source game, through the Lichess API. That step takes a while the
+first time and can be interrupted; run `node scripts/add-lead.mjs` to continue it.
+
 ## License
 
 GPL-3.0-or-later, because the board is [chessground](https://github.com/lichess-org/chessground).

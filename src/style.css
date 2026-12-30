@@ -48,6 +48,9 @@ header .sound { width: 44px; padding: 10px; margin-right: -10px; }
 .feedback { font-size: 1.1rem; font-weight: 600; }
 .feedback.good { color: var(--good); }
 .feedback.bad { color: var(--bad); }
+.notation { margin-top: 8px; font-size: 1.15rem; line-height: 1.7; font-variant-numeric: tabular-nums; }
+.notation span { white-space: nowrap; margin-right: 8px; }
+.options label { margin: 12px 0 8px; }
 .promotion { position: absolute; inset: 0; z-index: 20; width: auto; height: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; align-content: center; background: rgb(0 0 0 / 0.6); }
 .promotion button { background: #d9c9a8; }
 .promotion button.quiet { color: #1c2321; }

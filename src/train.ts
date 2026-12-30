@@ -1,9 +1,11 @@
 import { Chessground } from '@lichess-org/chessground';
 import type { Api } from '@lichess-org/chessground/api';
 import type { Key } from '@lichess-org/chessground/types';
+import { addMissingLeads } from './catalog';
 import { app, h } from './dom';
-import { PuzzleRun } from './puzzle';
+import { leadIn, PuzzleRun } from './puzzle';
 import { buildQueue, record, type Outcome } from './schedule';
+import { leadMoves } from './settings';
 import { isMuted, playMove, setMuted, unlockSound } from './sound';
 import * as store from './store';
 
@@ -40,6 +42,13 @@ function soundButton(): HTMLElement {
 export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): Promise<void> {
   unlockSound();
   const items = await store.listItems(set.id);
+  // Without a connection those puzzles simply start at the tactic.
+  const incomplete = items.filter((i) => !i.puzzle.lead);
+  if (leadMoves() > 0 && incomplete.length) {
+    await addMissingLeads(incomplete.map((i) => i.puzzle))
+      .then(() => store.saveItems(incomplete))
+      .catch(() => {});
+  }
   let ground: Api | undefined;
   /** Stops the timers and key handler of the puzzle being left. */
   let leave = () => {};
@@ -86,6 +95,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
   function present(item: store.Item, ready: number, waiting: number, early: boolean) {
     const { puzzle } = item;
     const run = new PuzzleRun(puzzle);
+    const lead = leadIn(puzzle, leadMoves());
     const player = run.chess.turn() === 'w' ? 'black' : 'white';
     let recorded = false;
     let active = true;
@@ -119,7 +129,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     );
 
     ground = Chessground(boardEl, {
-      fen: puzzle.fen,
+      fen: lead?.fen ?? puzzle.fen,
       orientation: player,
       movable: { free: false, color: undefined, showDests: true, events: { after: onMove } },
       premovable: { enabled: false },
@@ -246,17 +256,40 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       button.focus({ preventScroll: true });
     }
 
-    actions.append(
-      h('button', { onclick: () => active && !busy && showSolution() }, 'Show solution'),
-    );
+    const prompt = `Find the best move for ${player}.`;
+    const solutionButton = h('button', { onclick: () => active && !busy && showSolution() }, 'Show solution');
+
+    /** Shows the earlier position and the moves to follow mentally. Nothing is timed or recorded yet. */
+    function showLead(notation: string[]) {
+      say(`Follow these moves in your head. You play ${player}.`);
+      const list = h('p', { className: 'notation' }, ...notation.flatMap((move) => [h('span', {}, move), ' ']));
+      feedback.after(list);
+      const start = () => {
+        list.remove();
+        actions.replaceChildren(solutionButton);
+        elapsed = 0;
+        since = performance.now();
+        busy = false;
+        sync(run.advance());
+        say(prompt);
+      };
+      const button = h('button', { className: 'primary', onclick: start }, "I'm ready");
+      actions.append(button);
+      button.focus({ preventScroll: true });
+    }
+
     leave = () => {
       active = false;
       timers.forEach(clearTimeout);
       document.removeEventListener('visibilitychange', onVisibility);
       leave = () => {};
     };
-    say(`You play ${player}.`);
-    opponentMove(`Find the best move for ${player}.`);
+    if (lead) showLead(lead.notation);
+    else {
+      actions.append(solutionButton);
+      say(`You play ${player}.`);
+      opponentMove(prompt);
+    }
   }
 
   next();

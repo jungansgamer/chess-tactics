@@ -1,6 +1,7 @@
 import { loadBands, pickPuzzles } from './catalog';
 import { app, h } from './dom';
 import { buildQueue } from './schedule';
+import { leadMoves, MAX_LEAD_MOVES, setLeadMoves } from './settings';
 import * as store from './store';
 import { train } from './train';
 
@@ -15,6 +16,7 @@ export async function showHome(message = ''): Promise<void> {
     h('p', { className: 'message', role: 'status' }, message),
     ...cards,
     await createForm(sets.length === 0),
+    options(),
     backup(sets.length > 0),
     h(
       'footer',
@@ -130,6 +132,26 @@ async function createForm(open: boolean): Promise<HTMLElement> {
     submit,
   );
   return h('details', { className: 'card', open }, h('summary', {}, 'New set'), form);
+}
+
+function options(): HTMLElement {
+  const input = h('input', {
+    type: 'number',
+    min: '0',
+    max: String(MAX_LEAD_MOVES),
+    value: String(leadMoves()),
+    required: true,
+    onchange: () => {
+      if (input.reportValidity()) setLeadMoves(input.valueAsNumber);
+    },
+  });
+  return h(
+    'details',
+    { className: 'card options' },
+    h('summary', {}, 'Options'),
+    h('label', {}, 'Start this many moves before the tactic', input),
+    h('p', { className: 'muted' }, 'You read the moves and picture them before solving. Use 0 to start at the tactic.'),
+  );
 }
 
 function backup(hasData: boolean): HTMLElement {

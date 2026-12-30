@@ -7,6 +7,36 @@ export interface Puzzle {
   moves: string;
   rating: number;
   themes: string;
+  /** The game's last moves before `fen` (UCI, separated by spaces) and the position they start from. */
+  lead?: { fen: string; moves: string };
+}
+
+export interface LeadIn {
+  /** The earlier position to show. */
+  fen: string;
+  /** Moves from there up to the tactic, one entry per move number: "12. Nf3 Nc6" or "12... Nc6". */
+  notation: string[];
+}
+
+/** Goes back `fullMoves` moves from the tactic, or as many as the game had. The last one is the opponent's. */
+export function leadIn(puzzle: Puzzle, fullMoves: number): LeadIn | null {
+  if (!puzzle.lead || fullMoves < 1) return null;
+  const chess = new Chess(puzzle.lead.fen);
+  const moves = [...puzzle.lead.moves.split(' '), puzzle.moves.split(' ')[0]];
+  const start = Math.max(0, moves.length - fullMoves * 2);
+  let fen = chess.fen();
+  const notation: string[] = [];
+  moves.forEach((uci, i) => {
+    if (i === start) fen = chess.fen();
+    const number = chess.moveNumber();
+    const white = chess.turn() === 'w';
+    const { san } = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    if (i < start) return;
+    if (white) notation.push(`${number}. ${san}`);
+    else if (i === start) notation.push(`${number}... ${san}`);
+    else notation[notation.length - 1] += ` ${san}`;
+  });
+  return { fen, notation };
 }
 
 export type MoveResult = 'wrong' | 'correct' | 'solved';

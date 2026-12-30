@@ -13,6 +13,20 @@ async function getJson<T>(file: string): Promise<T> {
 
 export const loadBands = () => getJson<Band[]>('index.json');
 
+/** Fills in the previous moves of puzzles saved before the catalog had them. */
+export async function addMissingLeads(puzzles: Puzzle[]): Promise<void> {
+  const missing = new Map(puzzles.map((p) => [p.id, p]));
+  const bands = new Set([...missing.values()].map((p) => Math.floor(p.rating / 100) * 100));
+  await Promise.all(
+    [...bands].map(async (band) => {
+      for (const { id, lead } of await getJson<Puzzle[]>(`${band}.json`)) {
+        const puzzle = missing.get(id);
+        if (puzzle && lead) puzzle.lead = lead;
+      }
+    }),
+  );
+}
+
 /** Picks `size` random puzzles rated from `min` up to, not including, `max`. */
 export async function pickPuzzles(min: number, max: number, size: number): Promise<Puzzle[]> {
   const bands = (await loadBands()).filter((b) => b.band >= min && b.band < max);

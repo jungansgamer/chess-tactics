@@ -86,6 +86,12 @@ export async function deleteSet(setId: string): Promise<void> {
   await tx.done;
 }
 
+export async function saveItems(items: Item[]): Promise<void> {
+  const tx = (await open()).transaction('items', 'readwrite');
+  items.forEach((item) => tx.store.put(item));
+  await tx.done;
+}
+
 export async function saveAttempt(item: Item, attempt: Attempt): Promise<void> {
   const tx = (await open()).transaction(['items', 'attempts'], 'readwrite');
   tx.objectStore('items').put(item);

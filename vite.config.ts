@@ -21,12 +21,12 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png}', 'puzzles/index.json'],
-        // Bands are cached the first time a set uses them.
+        // Bands are kept for offline use, but a newer version wins when there is a connection.
         runtimeCaching: [
           {
             urlPattern: /\/puzzles\/\d+\.json$/,
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'puzzles', cacheableResponse: { statuses: [200] } },
+            handler: 'NetworkFirst',
+            options: { networkTimeoutSeconds: 5, cacheName: 'puzzles', cacheableResponse: { statuses: [200] } },
           },
         ],
       },
