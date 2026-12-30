@@ -268,7 +268,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     const prompt = `Find the best move for ${player}.`;
     const solutionButton = h('button', { onclick: () => active && !busy && showSolution() }, 'Show solution');
 
-    /** Shows the earlier position and the moves to follow mentally. Nothing is timed or recorded yet. */
+    /** Shows the earlier position and the moves to follow mentally. This counts as thinking time: the tactic can be solved from here. */
     function showLead(notation: string[]) {
       say(`Follow these moves in your head. You play ${player}.`);
       const list = h('p', { className: 'notation' }, ...notation.flatMap((move) => [h('span', {}, move), ' ']));
@@ -276,8 +276,6 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       const start = () => {
         list.remove();
         actions.replaceChildren(solutionButton);
-        elapsed = 0;
-        since = performance.now();
         busy = false;
         sync(run.advance());
         say(prompt);
