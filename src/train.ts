@@ -21,8 +21,16 @@ const SPEAKER = 'M4 9v6h4l5 4V5L8 9z';
 const WAVES = 'M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11';
 const CROSS = 'M17 9.5l5 5M22 9.5l-5 5';
 
+const FLIP = 'M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4';
+
+function flipButton(flip: () => void): HTMLElement {
+  const button = h('button', { className: 'quiet icon', 'aria-label': 'Flip board', title: 'Flip board', onclick: flip });
+  button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${FLIP}"/></svg>`;
+  return button;
+}
+
 function soundButton(): HTMLElement {
-  const button = h('button', { className: 'quiet sound', 'aria-label': 'Sound' });
+  const button = h('button', { className: 'quiet icon', 'aria-label': 'Sound' });
   const show = () => {
     const muted = isMuted();
     button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SPEAKER}" fill="currentColor"/><path d="${muted ? CROSS : WAVES}"/></svg>`;
@@ -58,8 +66,8 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     ground?.destroy();
     void goHome();
   };
-  const header = (status: string) =>
-    h('header', {}, h('button', { className: 'quiet', onclick: exit }, '← Sets'), h('span', { className: 'muted' }, status), soundButton());
+  const header = (status: string, ...tools: HTMLElement[]) =>
+    h('header', {}, h('button', { className: 'quiet', onclick: exit }, '← Sets'), h('span', { className: 'muted' }, status), h('div', { className: 'tools' }, ...tools, soundButton()));
 
   function next(early = false) {
     leave();
@@ -123,14 +131,15 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     const saveError = h('p', { className: 'error', role: 'alert' });
     app().className = 'train';
     app().replaceChildren(
-      header(`${ready || waiting} left${waiting && ready ? ` · ${waiting} to retry` : ''}`),
+      header(`${ready || waiting} left${waiting && ready ? ` · ${waiting} to retry` : ''}`, flipButton(() => ground?.toggleOrientation())),
       boardWrap,
       h('div', { className: 'panel' }, feedback, actions, saveError),
     );
 
     ground = Chessground(boardEl, {
       fen: lead?.fen ?? puzzle.fen,
-      orientation: player,
+      // Random, so tactics are learned from both sides of the board.
+      orientation: Math.random() < 0.5 ? 'white' : 'black',
       movable: { free: false, color: undefined, showDests: true, events: { after: onMove } },
       premovable: { enabled: false },
       drawable: { enabled: true },

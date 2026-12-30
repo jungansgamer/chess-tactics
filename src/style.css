@@ -39,8 +39,9 @@ button:disabled { opacity: 0.5; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 header .quiet { padding-left: 0; }
-header .sound { width: 44px; padding: 10px; margin-right: -10px; }
-.sound svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+header .tools { display: flex; margin-right: -10px; }
+header .icon { width: 44px; padding: 10px; }
+.icon svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* Keep the board and the controls on one screen, also in landscape. */
 .board-wrap { position: relative; width: min(100%, calc(100dvh - 230px)); min-width: 240px; margin: 0 auto; }
 .board { width: 100%; aspect-ratio: 1; }
