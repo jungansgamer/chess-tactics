@@ -8,7 +8,8 @@
   --accent: light-dark(#1f6f54, #e9c46a);
   --on-accent: light-dark(#ffffff, #1c2321);
   --good: light-dark(#1f7a3d, #8fd694);
-  --bad: light-dark(#b3341f, #ff9e80);
+  --slow: light-dark(#8a5700, #ffc043);
+  --bad: light-dark(#b3261e, #ff8078);
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
@@ -49,6 +50,7 @@ header .tools { display: flex; margin-right: -10px; }
 /* Room for two lines, so the buttons below do not move when the text changes. */
 .feedback { font-size: 1.1rem; font-weight: 600; min-height: 2lh; display: grid; align-content: end; }
 .feedback.good { color: var(--good); }
+.feedback.slow { color: var(--slow); }
 .feedback.bad { color: var(--bad); }
 .notation { margin-top: 12px; font-size: 1.15rem; line-height: 1.7; font-variant-numeric: tabular-nums; }
 .notation span { white-space: nowrap; margin-right: 8px; }

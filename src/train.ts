@@ -244,8 +244,9 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       const failed = recorded;
       void save(slow ? 'slow' : 'solved');
       if (replay) say('Solved! Only your first attempt counts.', 'good');
-      else if (failed) say('Solved, but not on the first try. It will come back soon.');
-      else say(slow ? 'Solved, slowly. It will come back a bit sooner.' : 'Solved!', 'good');
+      else if (failed) say('Solved, but not on the first try. It will come back soon.', 'bad');
+      else if (slow) say('Solved, slowly. It will come back a bit sooner.', 'slow');
+      else say('Solved!', 'good');
       showResult();
     }
 
@@ -255,7 +256,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       busy = true;
       sync();
       actions.replaceChildren();
-      say('Here is the solution.');
+      say('Here is the solution.', 'bad');
       const step = () => {
         const move = run.advance();
         sync(move);
