@@ -3,7 +3,7 @@ import type { Api } from '@lichess-org/chessground/api';
 import type { Key } from '@lichess-org/chessground/types';
 import { addMissingLeads } from './catalog';
 import { app, h } from './dom';
-import { leadIn, PuzzleRun, type LeadIn } from './puzzle';
+import { leadIn, PuzzleRun } from './puzzle';
 import { buildQueue, record, type Outcome } from './schedule';
 import { leadMoves, MAX_LEAD_MOVES, setLeadMoves } from './settings';
 import { isMuted, playMove, setMuted, unlockSound } from './sound';
@@ -54,7 +54,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
   const items = await store.listItems(set.id);
   // Without a connection those puzzles simply start at the tactic.
   const incomplete = items.filter((i) => !i.puzzle.lead);
-  if (leadMoves() > 0 && incomplete.length) {
+  if (incomplete.length) {
     await addMissingLeads(incomplete.map((i) => i.puzzle))
       .then(() => store.saveItems(incomplete))
       .catch(() => {});
@@ -105,8 +105,8 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
   /** With `replay`, shows a puzzle again, from the given side, without recording the result. */
   function present(item: store.Item, ready: number, waiting: number, early: boolean, replay?: 'white' | 'black') {
     const { puzzle } = item;
-    const run = new PuzzleRun(puzzle);
-    const lead = leadIn(puzzle, leadMoves());
+    let run = new PuzzleRun(puzzle);
+    let lead = leadIn(puzzle, leadMoves());
     const player = run.chess.turn() === 'w' ? 'black' : 'white';
     let recorded = replay !== undefined;
     let active = true;
@@ -222,6 +222,8 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     }
 
     function attempt(uci: string) {
+      // The start can no longer be changed once a move is tried.
+      actions.replaceChildren(solutionButton);
       const result = run.play(uci);
       if (result === 'wrong') {
         void save('failed');
@@ -278,37 +280,54 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     const prompt = `Find the best move for ${player}.`;
     const solutionButton = h('button', { onclick: () => active && !busy && showSolution() }, 'Show solution');
 
-    /** Shows the earlier position and the moves to follow mentally. This counts as thinking time: the tactic can be solved from here. */
-    function showLead(lead: LeadIn) {
-      say(`Follow these moves in your head. You play ${player}.`);
-      const list = h('p', { className: 'notation' });
-      // Below the buttons, so they stay in place as the list grows.
-      actions.after(list);
-      /** Also changes the setting, so the next puzzles start as far back. */
-      const goTo = (moves: number) => {
-        setLeadMoves(moves);
-        lead = leadIn(puzzle, moves)!;
-        board.set({ fen: lead.fen });
-        show();
-      };
-      const back = iconButton(BACK, 'Start one move earlier', () => goTo(lead.moves + 1));
-      const forward = iconButton(FORWARD, 'Start one move later', () => goTo(lead.moves - 1));
-      const show = () => {
-        list.replaceChildren(...lead.notation.flatMap((move) => [h('span', {}, move), ' ']));
-        back.disabled = !lead.hasEarlier || lead.moves >= MAX_LEAD_MOVES;
-        forward.disabled = lead.moves <= 1;
-      };
-      show();
-      const start = () => {
-        list.remove();
-        actions.replaceChildren(solutionButton);
-        busy = false;
-        sync(run.advance());
-        say(prompt);
-      };
-      const button = h('button', { className: 'primary', onclick: start }, "I'm ready");
-      actions.append(back, forward, button);
-      button.focus({ preventScroll: true });
+    const back = iconButton(BACK, 'Start one move earlier', () => goTo((lead?.moves ?? 0) + 1));
+    const forward = iconButton(FORWARD, 'Start one move later', () => goTo((lead?.moves ?? 0) - 1));
+    const readyButton = h('button', { className: 'primary', onclick: startTactic }, "I'm ready");
+    const list = h('p', { className: 'notation' });
+    // Below the buttons, so they stay in place as the list grows.
+    actions.after(list);
+
+    /** Also changes the setting, so the next puzzles start as far back. */
+    function goTo(moves: number) {
+      setLeadMoves(moves);
+      lead = leadIn(puzzle, moves);
+      showStart();
+    }
+
+    /**
+     * Shows the earlier position and the moves to follow mentally, or the tactic itself when starting 0 moves back.
+     * All of it counts as thinking time: the tactic can be solved from here.
+     */
+    function showStart() {
+      timers.forEach(clearTimeout);
+      timers.clear();
+      boardWrap.querySelector('.promotion')?.remove();
+      run = new PuzzleRun(puzzle);
+      busy = true;
+      lastMove = [];
+      board.selectSquare(null);
+      board.set({ fen: lead?.fen ?? puzzle.fen, lastMove, check: false, movable: { color: undefined, dests: new Map() } });
+      back.disabled = lead ? !lead.hasEarlier || lead.moves >= MAX_LEAD_MOVES : !puzzle.lead;
+      forward.disabled = !lead;
+      list.replaceChildren(...(lead?.notation ?? []).flatMap((move) => [h('span', {}, move), ' ']));
+      // Replaces only the last button, so the one just pressed keeps the focus.
+      if (!back.isConnected) actions.append(back, forward);
+      readyButton.remove();
+      solutionButton.remove();
+      actions.append(lead ? readyButton : solutionButton);
+      if (lead) say(`Follow these moves in your head. You play ${player}.`);
+      else {
+        say(`You play ${player}.`);
+        opponentMove(prompt);
+      }
+    }
+
+    function startTactic() {
+      list.replaceChildren();
+      actions.replaceChildren(solutionButton);
+      busy = false;
+      sync(run.advance());
+      say(prompt);
     }
 
     leave = () => {
@@ -317,12 +336,8 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       document.removeEventListener('visibilitychange', onVisibility);
       leave = () => {};
     };
-    if (lead) showLead(lead);
-    else {
-      actions.append(solutionButton);
-      say(`You play ${player}.`);
-      opponentMove(prompt);
-    }
+    showStart();
+    if (lead) readyButton.focus({ preventScroll: true });
   }
 
   next();

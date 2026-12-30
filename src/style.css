@@ -46,12 +46,12 @@ header .tools { display: flex; margin-right: -10px; }
 .board-wrap { position: relative; width: min(100%, calc(100dvh - 230px)); min-width: 240px; margin: 0 auto; }
 .board { width: 100%; aspect-ratio: 1; }
 .panel { margin-top: 12px; min-height: 140px; }
-.feedback { font-size: 1.1rem; font-weight: 600; }
+/* Room for two lines, so the buttons below do not move when the text changes. */
+.feedback { font-size: 1.1rem; font-weight: 600; min-height: 2lh; display: grid; align-content: end; }
 .feedback.good { color: var(--good); }
 .feedback.bad { color: var(--bad); }
 .notation { margin-top: 12px; font-size: 1.15rem; line-height: 1.7; font-variant-numeric: tabular-nums; }
 .notation span { white-space: nowrap; margin-right: 8px; }
-.options label { margin: 12px 0 8px; }
 .promotion { position: absolute; inset: 0; z-index: 20; width: auto; height: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; align-content: center; background: rgb(0 0 0 / 0.6); }
 .promotion button { background: #d9c9a8; }
 .promotion button.quiet { color: #1c2321; }
