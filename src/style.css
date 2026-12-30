@@ -44,21 +44,30 @@ header .tools { display: flex; margin-right: -10px; }
 .icon { width: 44px; padding: 9px; }
 .icon svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* Keep the board and the controls on one screen, also in landscape. */
-.board-wrap { position: relative; width: min(100%, calc(100dvh - 230px)); min-width: 240px; margin: 0 auto; }
+.board-wrap { position: relative; width: min(100%, calc(0.95 * (100dvh - 260px))); min-width: 240px; margin: 0 auto; }
 .board { width: 100%; aspect-ratio: 1; }
 .panel { margin-top: 12px; min-height: 140px; }
-/* Room for two lines, so the buttons below do not move when the text changes. */
-.feedback { font-size: 1.1rem; font-weight: 600; min-height: 2lh; display: grid; align-content: end; }
-.feedback.good { color: var(--good); }
-.feedback.slow { color: var(--slow); }
-.feedback.bad { color: var(--bad); }
+/* Time left to finish the line. Always takes its space, so nothing moves when it starts. */
+.clock { height: 4px; border-radius: 2px; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+.clock.running { animation: run-out linear; }
+@keyframes run-out { from { transform: scaleX(1); } }
+/* The player's king beside the message. Room for three lines, so the buttons below do not move when the text changes. */
+.feedback { display: flex; align-items: center; gap: 12px; min-height: 84px; }
+.feedback p { display: grid; line-height: 1.35; }
+.feedback strong { font-size: 1.3rem; }
+.feedback span { color: var(--muted); }
+.side { flex: none; width: 56px; height: 56px; }
+/* The outline keeps the black king visible on the dark theme. */
+.side piece { position: static; display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 1px var(--muted)); }
+.feedback.good strong { color: var(--good); }
+.feedback.slow strong { color: var(--slow); }
+.feedback.bad strong { color: var(--bad); }
 .notation { margin-top: 12px; font-size: 1.15rem; line-height: 1.7; font-variant-numeric: tabular-nums; }
 .notation span { white-space: nowrap; margin-right: 8px; }
 .promotion { position: absolute; inset: 0; z-index: 20; width: auto; height: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; align-content: center; background: rgb(0 0 0 / 0.6); }
 .promotion button { background: #d9c9a8; }
 .promotion button.quiet { color: #1c2321; }
 .promotion piece { position: static; display: block; width: 52px; height: 52px; }
-.done p { margin-bottom: 16px; }
 /* Coordinates inside the edge squares: ranks top-left, files bottom-right. */
 .cg-wrap coords { font-size: 10px; line-height: 1; font-weight: 600; opacity: 1; }
 .cg-wrap coords.ranks { left: 2px; top: 2px; }
@@ -78,7 +87,7 @@ header .tools { display: flex; margin-right: -10px; }
 @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
   #app.train {
     --side: 260px;
-    --board: min(100dvh - 104px, 100vw - var(--side) - 72px, 960px);
+    --board: calc(0.95 * min(100dvh - 104px, 100vw - var(--side) - 72px, 960px));
     max-width: none;
     width: calc(var(--board) + var(--side) + 56px);
     display: grid;

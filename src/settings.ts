@@ -1,5 +1,8 @@
 export const MAX_LEAD_MOVES = 8;
 
+/** Time to finish a puzzle, counting from the first good move. */
+export const LINE_SECONDS = 10;
+
 const LEAD_KEY = 'leadMoves';
 
 /** How many full moves before the tactic each puzzle starts. 0, the default, starts right at the tactic. */

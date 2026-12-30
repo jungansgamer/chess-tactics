@@ -16,15 +16,17 @@ test('failed comes back before slow, and slow before solved', () => {
 
 test('a failed puzzle returns after 10 minutes and again the next day', () => {
   const failed = attempt('failed');
-  expect(buildQueue([item('a', failed)], 10, plus(9)).ready).toEqual([]);
-  expect(ids(buildQueue([item('a', failed)], 10, plus(9)).waiting)).toEqual(['a']);
-  expect(ids(buildQueue([item('a', failed)], 10, plus(10)).ready)).toEqual(['a']);
+  expect(buildQueue([item('a', failed)], plus(9)).reviews).toEqual([]);
+  expect(ids(buildQueue([item('a', failed)], plus(9)).waiting)).toEqual(['a']);
+  expect(ids(buildQueue([item('a', failed)], plus(10)).reviews)).toEqual(['a']);
 
   const retried = record(failed, 'solved', plus(10));
   expect(retried.retryAt).toBeNull();
-  expect(retried.card).toEqual(failed.card);
-  expect(buildQueue([item('a', retried)], 10, plus(20)).ready).toEqual([]);
-  expect(ids(buildQueue([item('a', retried)], 10, plus(DAY)).ready)).toEqual(['a']);
+  expect(retried.card).toEqual({ ...failed.card, last_review: plus(10) });
+  // Solving it once more as extra practice does not postpone tomorrow's review either.
+  const again = record(retried, 'solved', plus(20));
+  expect(buildQueue([item('a', again)], plus(30)).reviews).toEqual([]);
+  expect(ids(buildQueue([item('a', again)], plus(DAY)).reviews)).toEqual(['a']);
 });
 
 test('failing the retry schedules another retry', () => {
@@ -52,10 +54,27 @@ test('intervals grow with successes and shrink after a failure', () => {
   expect(record(p, 'failed', at).card.due.getTime() - at.getTime()).toBeLessThan(gaps[0]);
 });
 
-test('reviews come before new puzzles, which are capped per day', () => {
+test('reviews come before new puzzles, which have no daily limit', () => {
   const review = attempt('solved', newProgress(plus(-10 * DAY)), plus(-10 * DAY));
-  const items = [item('n1', newProgress(start)), item('n2', newProgress(start)), item('n3', newProgress(start)), item('r', review)];
-  expect(ids(buildQueue(items, 2, start).ready)).toEqual(['r', 'n1', 'n2']);
-  items[0].progress = attempt('solved');
-  expect(ids(buildQueue(items, 2, plus(1)).ready)).toEqual(['r', 'n2']);
+  const items = [...Array(50).keys()].map((n) => item(`n${n}`, newProgress(start)));
+  const queue = buildQueue([...items, item('r', review)], start);
+  expect(queue.next?.id).toBe('r');
+  expect(queue.fresh).toHaveLength(50);
+});
+
+test('training never runs out, and goes round the whole set before repeating a puzzle', () => {
+  const items = ['a', 'b', 'c'].map((id) => item(id, newProgress(start)));
+  const shown: string[] = [];
+  for (let i = 0; i < 9; i++) {
+    const next = buildQueue(items, plus(i)).next!;
+    shown.push(next.id);
+    next.progress = attempt('solved', next.progress, plus(i));
+  }
+  expect(shown.join('')).toBe('abcabcabc');
+});
+
+test('a waiting retry is shown early only when nothing else is left', () => {
+  const failed = item('f', attempt('failed'));
+  expect(buildQueue([failed, item('s', attempt('solved'))], plus(1)).next?.id).toBe('s');
+  expect(buildQueue([failed], plus(1)).next?.id).toBe('f');
 });

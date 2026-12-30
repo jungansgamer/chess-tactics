@@ -7,7 +7,6 @@ export interface PuzzleSet {
   name: string;
   min: number;
   max: number;
-  newPerDay: number;
   /** A correct solve that takes longer than this counts as slow. */
   slowSeconds: number;
   createdAt: Date;
@@ -28,7 +27,7 @@ export interface Attempt {
   at: Date;
   outcome: Outcome;
   ms: number;
-  /** A quick retry after a failure; left out of the success rate. */
+  /** A retry after a failure, or a repeat on the same day; left out of the success rate. */
   retry: boolean;
 }
 

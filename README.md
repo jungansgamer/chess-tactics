@@ -8,6 +8,7 @@ All progress stays in the browser (IndexedDB). There is no backend.
 ```
 npm install
 npm run dev      # development server
+npm run live     # the built app on localhost:4173, rebuilt and reloaded on every change
 npm test
 npm run build    # static site in dist/, host it on any HTTPS server
 ```
@@ -16,9 +17,11 @@ Every push to `main` is tested and published to GitHub Pages.
 
 ## Scheduling
 
-- Failed (any wrong move, or solution shown): again after 10 minutes, then the next day.
+- Failed (any wrong move, solution shown, or not finished within 10 seconds of the first good move): again after 10 minutes, then the next day.
 - Solved: intervals grow from days to months, using FSRS.
 - Solved slowly (over the set's time limit): shorter intervals than a quick solve.
+- No daily limit: due reviews come first, then new puzzles. Once all have been seen, they come back early as extra
+  practice, and solving one again on the same day does not change its schedule.
 - Retry button after a puzzle: practice only, it does not change the schedule.
 
 ## Puzzles

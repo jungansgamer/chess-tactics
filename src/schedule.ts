@@ -28,53 +28,59 @@ function reviewIsDue(p: Progress, now: Date): boolean {
   return p.firstSeen !== null && startOfDay(p.card.due) <= now;
 }
 
+/** Whether the puzzle was already tried today. The answer is still fresh, so solving it again is no evidence of learning. */
+export function seenToday(p: Progress, now: Date): boolean {
+  return p.card.last_review !== undefined && p.card.last_review >= startOfDay(now);
+}
+
 /**
  * Records an attempt. A failure returns in minutes and then again the next day.
- * Solving that quick retry only clears it: the answer is still fresh, so it is no evidence of learning.
+ * Solving a puzzle again on the same day, or repeating a failed one, leaves its next review where it was.
  */
 export function record(p: Progress, outcome: Outcome, now: Date): Progress {
-  const retryAt = outcome === 'failed' ? new Date(now.getTime() + RETRY_MINUTES * 60_000) : null;
-  if (p.retryAt && !reviewIsDue(p, now)) return { ...p, retryAt };
+  const failed = outcome === 'failed';
+  const retryAt = failed ? new Date(now.getTime() + RETRY_MINUTES * 60_000) : null;
+  if (!reviewIsDue(p, now) && (p.retryAt || (!failed && seenToday(p, now)))) {
+    return { ...p, card: { ...p.card, last_review: now }, retryAt };
+  }
   const { card } = scheduler.next(p.card, now, RATINGS[outcome]);
   return { card, firstSeen: p.firstSeen ?? now, retryAt };
 }
 
+/** Every puzzle of a set, by the reason to show it. There is always a next one, so training never has to stop. */
 export interface Queue<T> {
-  /** Ready now, in the order to present them. */
-  ready: T[];
+  /** Failed retries whose time has come, then due reviews (oldest first). */
+  reviews: T[];
+  /** Never shown yet. */
+  fresh: T[];
+  /** Not due yet, for extra practice: the ones not seen for longest first. */
+  ahead: T[];
   /** Failed puzzles whose retry time has not come yet. */
   waiting: T[];
-  /** Counts of what is in `ready`. */
-  reviews: number;
-  fresh: number;
+  /** The puzzle to show now, looking through the groups above in that order. */
+  next: T | undefined;
 }
 
-/** Failed retries first, then due reviews (oldest first), then today's remaining new puzzles. */
-export function buildQueue<T extends { progress: Progress }>(items: T[], newPerDay: number, now: Date): Queue<T> {
-  const today = startOfDay(now);
+export function buildQueue<T extends { progress: Progress }>(items: T[], now: Date): Queue<T> {
   const retries: T[] = [];
   const waiting: T[] = [];
   const due: T[] = [];
-  const unseen: T[] = [];
-  let introducedToday = 0;
+  const fresh: T[] = [];
+  const ahead: T[] = [];
 
   for (const item of items) {
     const p = item.progress;
-    if (p.firstSeen && p.firstSeen >= today) introducedToday++;
-    if (!p.firstSeen) unseen.push(item);
+    if (!p.firstSeen) fresh.push(item);
     else if (p.retryAt) (p.retryAt <= now || reviewIsDue(p, now) ? retries : waiting).push(item);
     else if (reviewIsDue(p, now)) due.push(item);
+    else ahead.push(item);
   }
 
   const byRetry = (a: T, b: T) => a.progress.retryAt!.getTime() - b.progress.retryAt!.getTime();
   retries.sort(byRetry);
   waiting.sort(byRetry);
   due.sort((a, b) => a.progress.card.due.getTime() - b.progress.card.due.getTime());
-  const fresh = unseen.slice(0, Math.max(0, newPerDay - introducedToday));
-  return {
-    ready: [...retries, ...due, ...fresh],
-    waiting,
-    reviews: retries.length + due.length,
-    fresh: fresh.length,
-  };
+  ahead.sort((a, b) => a.progress.card.last_review!.getTime() - b.progress.card.last_review!.getTime());
+  const reviews = [...retries, ...due];
+  return { reviews, fresh, ahead, waiting, next: reviews[0] ?? fresh[0] ?? ahead[0] ?? waiting[0] };
 }

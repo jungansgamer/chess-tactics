@@ -4,8 +4,8 @@ import type { Key } from '@lichess-org/chessground/types';
 import { addMissingLeads } from './catalog';
 import { app, h } from './dom';
 import { leadIn, PuzzleRun } from './puzzle';
-import { buildQueue, record, type Outcome } from './schedule';
-import { leadMoves, MAX_LEAD_MOVES, setLeadMoves } from './settings';
+import { buildQueue, record, seenToday, type Outcome } from './schedule';
+import { LINE_SECONDS, leadMoves, MAX_LEAD_MOVES, setLeadMoves } from './settings';
 import { isMuted, playMove, setMuted, unlockSound } from './sound';
 import * as store from './store';
 
@@ -68,42 +68,22 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     ground?.destroy();
     void goHome();
   };
-  const header = (status: string, ...tools: HTMLElement[]) =>
-    h('header', {}, h('button', { className: 'quiet', onclick: exit }, '← Sets'), h('span', { className: 'muted' }, status), h('div', { className: 'tools' }, ...tools, soundButton()));
+  const header = (...tools: HTMLElement[]) =>
+    h('header', {}, h('button', { className: 'quiet', onclick: exit }, '← Sets'), h('div', { className: 'tools' }, ...tools, soundButton()));
 
-  function next(early = false) {
+  /** Goes on for as long as the user wants: once nothing is due or new, puzzles come back early. */
+  function next() {
     leave();
     ground?.destroy();
     ground = undefined;
-    const queue = buildQueue(items, set.newPerDay, new Date());
-    const item = queue.ready[0] ?? (early ? queue.waiting[0] : undefined);
-    if (item) present(item, queue.ready.length, queue.waiting.length, early);
-    else finished(queue.waiting);
-  }
-
-  function finished(waiting: store.Item[]) {
-    app().className = 'done';
-    const time = waiting[0]?.progress.retryAt!.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    app().replaceChildren(
-      header(set.name),
-      h('h1', {}, waiting.length ? 'Almost done' : 'Done for today'),
-      h(
-        'p',
-        {},
-        waiting.length
-          ? `${waiting.length} failed ${waiting.length === 1 ? 'puzzle comes' : 'puzzles come'} back from ${time}.`
-          : 'No more puzzles are due in this set. Come back tomorrow.',
-      ),
-      waiting.length ? h('button', { className: 'primary', onclick: () => next(true) }, 'Retry now') : h('button', { className: 'primary', onclick: exit }, 'Back to sets'),
-    );
-    if (waiting.length) {
-      const timer = setTimeout(next, Math.max(0, waiting[0].progress.retryAt!.getTime() - Date.now()) + 500);
-      leave = () => clearTimeout(timer);
-    }
+    const item = buildQueue(items, new Date()).next;
+    // The screen does not tell whether the puzzle was seen before: that would be a hint.
+    if (item) present(item);
+    else exit();
   }
 
   /** With `replay`, shows a puzzle again, from the given side, without recording the result. */
-  function present(item: store.Item, ready: number, waiting: number, early: boolean, replay?: 'white' | 'black') {
+  function present(item: store.Item, replay?: 'white' | 'black') {
     const { puzzle } = item;
     let run = new PuzzleRun(puzzle);
     let lead = leadIn(puzzle, leadMoves());
@@ -111,6 +91,8 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     let recorded = replay !== undefined;
     let active = true;
     let busy = true;
+    /** The opponent's reply is on its way, so the player can already enter a premove. */
+    let replying = false;
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const later = (fn: () => void, ms = REPLY_DELAY) => {
       const t = setTimeout(() => (timers.delete(t), fn()), ms);
@@ -129,14 +111,19 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
 
     const boardEl = h('div', { className: 'board' });
     const boardWrap = h('div', { className: 'board-wrap' }, boardEl);
-    const feedback = h('p', { className: 'feedback', role: 'status' }, '');
+    const clock = h('div', { className: 'clock', 'aria-hidden': 'true' });
+    const title = h('strong');
+    const detail = h('span');
+    const king = document.createElement('piece');
+    king.className = `king ${player}`;
+    const feedback = h('div', { className: 'feedback' }, h('div', { className: 'side cg-wrap', 'aria-hidden': 'true' }, king), h('p', { role: 'status' }, title, ' ', detail));
     const actions = h('div', { className: 'row' });
     const saveError = h('p', { className: 'error', role: 'alert' });
     app().className = 'train';
     app().replaceChildren(
-      header(`${ready || waiting} left${waiting && ready ? ` · ${waiting} to retry` : ''}`, iconButton(FLIP, 'Flip board', () => ground?.toggleOrientation(), 'quiet icon')),
+      header(iconButton(FLIP, 'Flip board', () => ground?.toggleOrientation(), 'quiet icon')),
       boardWrap,
-      h('div', { className: 'panel' }, feedback, actions, saveError),
+      h('div', { className: 'panel' }, clock, feedback, actions, saveError),
     );
 
     ground = Chessground(boardEl, {
@@ -144,14 +131,16 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       // Random, so tactics are learned from both sides of the board.
       orientation: replay ?? (Math.random() < 0.5 ? 'white' : 'black'),
       movable: { free: false, color: undefined, showDests: true, events: { after: onMove } },
-      premovable: { enabled: false },
+      // Castling is played by moving the king two squares, so do not offer the rook's square.
+      premovable: { additionalPremoveRequirements: ({ role, orig, dest }) => role !== 'king' || Math.abs(orig.pos[0] - dest.pos[0]) <= 2 },
       drawable: { enabled: true },
       animation: { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200 },
     });
     const board = ground;
 
-    function say(text: string, kind = '') {
-      feedback.textContent = text;
+    function say(heading: string, text: string, kind = '') {
+      title.textContent = heading;
+      detail.textContent = text;
       feedback.className = `feedback ${kind}`;
     }
 
@@ -169,7 +158,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
         turnColor: turn,
         check: run.chess.inCheck(),
         lastMove,
-        movable: { color: canMove ? player : undefined, dests: canMove ? (run.destinations() as Map<Key, Key[]>) : new Map() },
+        movable: { color: canMove || replying ? player : undefined, dests: canMove ? (run.destinations() as Map<Key, Key[]>) : new Map() },
       });
     }
 
@@ -177,7 +166,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       if (recorded) return;
       recorded = true;
       const now = new Date();
-      const retry = item.progress.retryAt !== null;
+      const retry = item.progress.retryAt !== null || seenToday(item.progress, now);
       item.progress = record(item.progress, outcome, now);
       try {
         await store.saveAttempt(item, { setId: set.id, puzzleId: puzzle.id, at: now, outcome, ms: Math.round(thinkingTime()), retry });
@@ -186,18 +175,38 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       }
     }
 
-    function opponentMove(prompt: string) {
-      busy = true;
+    function opponentMove(text: string) {
+      busy = replying = true;
       sync();
       later(() => {
         const move = run.advance();
-        busy = false;
+        busy = replying = false;
         sync(move);
-        say(prompt);
+        say('Your turn', text);
+        // Goes through onMove like any other move. One that is no longer legal is dropped, without counting as a try.
+        board.playPremove();
       });
     }
 
+    /** From the first good move, the rest has to follow quickly: the whole line should be worked out before playing it. */
+    function startClock() {
+      if (clock.classList.contains('running')) return;
+      clock.style.animationDuration = `${LINE_SECONDS}s`;
+      clock.classList.add('running');
+      later(() => showSolution("Time's up", 'Work out the whole line before your first move.'), LINE_SECONDS * 1000);
+    }
+
+    /** Also stops an opponent move that is on its way. */
+    function stopTimers() {
+      timers.forEach(clearTimeout);
+      timers.clear();
+      clock.classList.remove('running');
+      replying = false;
+    }
+
     function onMove(from: Key, to: Key) {
+      // The board reports moves with a small delay, so time may have just run out.
+      if (busy) return;
       if (run.isPromotion(from, to)) choosePromotion(from, to);
       else attempt(from + to);
     }
@@ -228,9 +237,10 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       if (result === 'wrong') {
         void save('failed');
         sync();
-        say('Not the best move. Try again.', 'bad');
+        say('Not the best move', 'Try again.', 'bad');
       } else if (result === 'correct') {
-        say('Good move.', 'good');
+        startClock();
+        say('Good move', '', 'good');
         sync(uci);
         opponentMove('Keep going.');
       } else {
@@ -240,23 +250,27 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     }
 
     function finish() {
+      stopTimers();
       const slow = thinkingTime() > set.slowSeconds * 1000;
       const failed = recorded;
       void save(slow ? 'slow' : 'solved');
-      if (replay) say('Solved! Only your first attempt counts.', 'good');
-      else if (failed) say('Solved, but not on the first try. It will come back soon.', 'bad');
-      else if (slow) say('Solved, slowly. It will come back a bit sooner.', 'slow');
-      else say('Solved!', 'good');
+      if (replay) say('Solved!', 'Only your first attempt counts.', 'good');
+      else if (failed) say('Solved', 'Not on the first try, so it will come back soon.', 'bad');
+      else if (slow) say('Solved, slowly', 'It will come back a bit sooner.', 'slow');
+      else say('Solved!', '', 'good');
       showResult();
     }
 
-    function showSolution() {
+    function showSolution(heading = 'Here is the solution', text = '') {
+      stopTimers();
+      board.cancelMove();
       boardWrap.querySelector('.promotion')?.remove();
       void save('failed');
       busy = true;
       sync();
       actions.replaceChildren();
-      say('Here is the solution.', 'bad');
+      list.replaceChildren();
+      say(heading, text, 'bad');
       const step = () => {
         const move = run.advance();
         sync(move);
@@ -267,19 +281,19 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     }
 
     function showResult() {
-      const button = h('button', { className: 'primary', onclick: () => next(early) }, 'Next puzzle');
+      const button = h('button', { className: 'primary', onclick: next }, 'Next puzzle');
       const retry = () => {
         leave();
         const side = board.state.orientation;
         board.destroy();
-        present(item, ready, waiting, early, side);
+        present(item, side);
       };
       actions.replaceChildren(button, h('button', { onclick: retry }, 'Retry'));
       button.focus({ preventScroll: true });
     }
 
     const prompt = `Find the best move for ${player}.`;
-    const solutionButton = h('button', { onclick: () => active && !busy && showSolution() }, 'Show solution');
+    const solutionButton = h('button', { onclick: () => active && showSolution() }, 'Show solution');
 
     const back = iconButton(BACK, 'Start one move earlier', () => goTo((lead?.moves ?? 0) + 1));
     const forward = iconButton(FORWARD, 'Start one move later', () => goTo((lead?.moves ?? 0) - 1));
@@ -300,25 +314,23 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
      * All of it counts as thinking time: the tactic can be solved from here.
      */
     function showStart() {
-      timers.forEach(clearTimeout);
-      timers.clear();
+      stopTimers();
       boardWrap.querySelector('.promotion')?.remove();
       run = new PuzzleRun(puzzle);
       busy = true;
       lastMove = [];
-      board.selectSquare(null);
+      board.cancelMove();
       board.set({ fen: lead?.fen ?? puzzle.fen, lastMove, check: false, movable: { color: undefined, dests: new Map() } });
       back.disabled = lead ? !lead.hasEarlier || lead.moves >= MAX_LEAD_MOVES : !puzzle.lead;
       forward.disabled = !lead;
       list.replaceChildren(...(lead?.notation ?? []).flatMap((move) => [h('span', {}, move), ' ']));
-      // Replaces only the last button, so the one just pressed keeps the focus.
-      if (!back.isConnected) actions.append(back, forward);
+      // Keeps the arrows in place, so the one just pressed keeps the focus.
+      if (!back.isConnected) actions.append(back, forward, solutionButton);
       readyButton.remove();
-      solutionButton.remove();
-      actions.append(lead ? readyButton : solutionButton);
-      if (lead) say(`Follow these moves in your head. You play ${player}.`);
+      if (lead) solutionButton.before(readyButton);
+      if (lead) say(`You play ${player}`, 'Follow these moves in your head.');
       else {
-        say(`You play ${player}.`);
+        say(`You play ${player}`, '');
         opponentMove(prompt);
       }
     }
@@ -328,7 +340,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       actions.replaceChildren(solutionButton);
       busy = false;
       sync(run.advance());
-      say(prompt);
+      say('Your turn', prompt);
     }
 
     leave = () => {

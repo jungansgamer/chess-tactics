@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
+      // On localhost, removes the offline cache an earlier build left behind: it would keep showing that build.
+      selfDestroying: mode === 'live',
       manifest: {
         name: 'Chess Tactics',
         short_name: 'Tactics',
@@ -32,4 +34,4 @@ export default defineConfig({
       },
     }),
   ],
-});
+}));

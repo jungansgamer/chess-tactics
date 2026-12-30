@@ -1,12 +1,15 @@
 import { loadBands, pickPuzzles } from './catalog';
 import { app, h } from './dom';
 import { buildQueue } from './schedule';
+import { LINE_SECONDS } from './settings';
 import * as store from './store';
 import { train } from './train';
+import { reloadIfUpdated } from './update';
 
 const MATURE_DAYS = 21;
 
 export async function showHome(message = ''): Promise<void> {
+  reloadIfUpdated();
   const sets = await store.listSets();
   const cards = await Promise.all(sets.map(setCard));
   app().className = 'home';
@@ -28,7 +31,7 @@ export async function showHome(message = ''): Promise<void> {
 
 async function setCard(set: store.PuzzleSet): Promise<HTMLElement> {
   const [items, allAttempts] = await Promise.all([store.listItems(set.id), store.listAttempts(set.id)]);
-  const queue = buildQueue(items, set.newPerDay, new Date());
+  const queue = buildQueue(items, new Date());
   const seen = items.filter((i) => i.progress.firstSeen).length;
   const mature = items.filter((i) => i.progress.firstSeen && i.progress.card.stability >= MATURE_DAYS).length;
   const attempts = allAttempts.filter((a) => !a.retry);
@@ -44,8 +47,7 @@ async function setCard(set: store.PuzzleSet): Promise<HTMLElement> {
     h(
       'div',
       { className: 'stats' },
-      stat(queue.reviews, 'to review'),
-      stat(queue.fresh, 'new today'),
+      stat(queue.reviews.length, 'to review'),
       stat(`${seen}/${items.length}`, 'seen'),
       stat(mature, 'mastered'),
       stat(accuracy, 'solved'),
@@ -53,7 +55,7 @@ async function setCard(set: store.PuzzleSet): Promise<HTMLElement> {
     h(
       'div',
       { className: 'row' },
-      h('button', { className: 'primary', onclick: () => train(set, showHome) }, queue.ready.length ? 'Train' : 'Open'),
+      h('button', { className: 'primary', onclick: () => train(set, showHome) }, 'Train'),
       h(
         'button',
         {
@@ -81,7 +83,6 @@ async function createForm(open: boolean): Promise<HTMLElement> {
   const min = number('min', 1400, low, high - 100, 100);
   const max = number('max', 1600, low + 100, high, 100);
   const size = number('size', 200, 10, 1000);
-  const perDay = number('perDay', 20, 1, 1000);
   const slow = number('slow', 60, 5, 600);
   const name = h('input', { name: 'name', placeholder: 'Optional', maxLength: 60 });
   const error = h('p', { className: 'error', role: 'alert' });
@@ -107,7 +108,6 @@ async function createForm(open: boolean): Promise<HTMLElement> {
               name: name.value.trim() || `Tactics ${from}–${to}`,
               min: from,
               max: to,
-              newPerDay: perDay.valueAsNumber,
               slowSeconds: slow.valueAsNumber,
               createdAt: new Date(),
             },
@@ -123,8 +123,9 @@ async function createForm(open: boolean): Promise<HTMLElement> {
       },
     },
     h('div', { className: 'fields' }, field('Lowest rating', min), field('Highest rating', max)),
-    h('div', { className: 'fields' }, field('Puzzles in set', size), field('New per day', perDay)),
-    h('div', { className: 'fields' }, field('Slow after (seconds)', slow), field('Name', name)),
+    h('div', { className: 'fields' }, field('Puzzles in set', size), field('Slow after (seconds)', slow)),
+    field('Name', name),
+    h('p', { className: 'muted' }, `Work out the whole line first: after your first good move you have ${LINE_SECONDS} seconds to finish it.`),
     h('p', { className: 'muted' }, 'Failed puzzles return after 10 minutes and the next day. Slow solves return sooner than quick ones.'),
     error,
     submit,
