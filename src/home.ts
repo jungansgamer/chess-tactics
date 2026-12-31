@@ -1,23 +1,24 @@
 import { loadBands, pickPuzzles } from './catalog';
 import { app, h } from './dom';
-import { buildQueue } from './schedule';
-import { LINE_SECONDS, leadMovesOf, MAX_LEAD_MOVES } from './settings';
+import { openTraining, trainingSetId } from './router';
+import { describeSet, LINE_SECONDS, MAX_LEAD_MOVES } from './settings';
+import { statistics } from './stats';
 import * as store from './store';
-import { train } from './train';
 import { reloadIfUpdated } from './update';
-
-const MATURE_DAYS = 21;
 
 export async function showHome(message = ''): Promise<void> {
   reloadIfUpdated();
   const sets = await store.listSets();
   const cards = await Promise.all(sets.map(setCard));
+  const form = await createForm(sets.length === 0);
+  // Training may have been opened in the meantime.
+  if (trainingSetId() !== undefined) return;
   app().className = 'home';
   app().replaceChildren(
     h('h1', {}, 'Chess Tactics'),
     h('p', { className: 'message', role: 'status' }, message),
     ...cards,
-    await createForm(sets.length === 0),
+    form,
     backup(sets.length > 0),
     h(
       'footer',
@@ -30,34 +31,18 @@ export async function showHome(message = ''): Promise<void> {
 }
 
 async function setCard(set: store.PuzzleSet): Promise<HTMLElement> {
-  const [items, allAttempts] = await Promise.all([store.listItems(set.id), store.listAttempts(set.id)]);
-  const queue = buildQueue(items, new Date());
-  const seen = items.filter((i) => i.progress.firstSeen).length;
-  const mature = items.filter((i) => i.progress.firstSeen && i.progress.card.stability >= MATURE_DAYS).length;
-  const attempts = allAttempts.filter((a) => !a.retry);
-  const correct = attempts.filter((a) => a.outcome !== 'failed').length;
-  const accuracy = attempts.length ? `${Math.round((100 * correct) / attempts.length)}%` : '–';
-  const lead = leadMovesOf(set);
-  const start = lead ? ` · starts ${lead} ${lead === 1 ? 'move' : 'moves'} earlier` : '';
-  const stat = (value: string | number, label: string) => h('div', {}, h('strong', {}, String(value)), h('span', {}, label));
+  const [items, attempts] = await Promise.all([store.listItems(set.id), store.listAttempts(set.id)]);
 
   return h(
     'section',
     { className: 'card' },
     h('h2', {}, set.name),
-    h('p', { className: 'muted' }, `Rated ${set.min}–${set.max} · ${items.length} puzzles${start}`),
-    h(
-      'div',
-      { className: 'stats' },
-      stat(queue.reviews.length, 'to review'),
-      stat(`${seen}/${items.length}`, 'seen'),
-      stat(mature, 'mastered'),
-      stat(accuracy, 'solved'),
-    ),
+    h('p', { className: 'muted' }, describeSet(set, items.length)),
+    statistics(items, attempts),
     h(
       'div',
       { className: 'row' },
-      h('button', { className: 'primary', onclick: () => train(set, showHome) }, 'Train'),
+      h('button', { className: 'primary', onclick: () => openTraining(set.id) }, 'Train'),
       h(
         'button',
         {

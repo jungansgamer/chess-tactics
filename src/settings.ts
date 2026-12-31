@@ -12,3 +12,9 @@ export function leadMovesOf(set: { leadMoves?: number }): number {
   const stored = Number.parseInt(localStorage.getItem('leadMoves') ?? '', 10);
   return stored >= 0 ? Math.min(stored, MAX_LEAD_MOVES) : 0;
 }
+
+export function describeSet(set: { min: number; max: number; leadMoves?: number }, puzzles: number): string {
+  const lead = leadMovesOf(set);
+  const start = lead ? ` · starts ${lead} ${lead === 1 ? 'move' : 'moves'} earlier` : '';
+  return `Rated ${set.min}–${set.max} · ${puzzles} puzzles${start}`;
+}

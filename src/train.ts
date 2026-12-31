@@ -4,9 +4,11 @@ import type { Key } from '@lichess-org/chessground/types';
 import { addMissingLeads } from './catalog';
 import { app, h } from './dom';
 import { leadIn, PuzzleRun } from './puzzle';
+import { openHome } from './router';
 import { buildQueue, record, relativeTime, seenToday, type Outcome } from './schedule';
-import { LINE_SECONDS, leadMovesOf } from './settings';
+import { describeSet, LINE_SECONDS, leadMovesOf } from './settings';
 import { isMuted, playMove, setMuted, unlockSound } from './sound';
+import { statistics } from './stats';
 import * as store from './store';
 
 const REPLY_DELAY = 450;
@@ -21,12 +23,29 @@ const SPEAKER = 'M4 9v6h4l5 4V5L8 9z';
 const WAVES = 'M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11';
 const CROSS = 'M17 9.5l5 5M22 9.5l-5 5';
 
+const INFO = 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v5.5M12 7.5v.01';
+
 const FLIP = 'M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4';
 
 function iconButton(path: string, label: string, onclick: () => void, className = 'icon') {
   const button = h('button', { className, 'aria-label': label, title: label, onclick });
   button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
   return button;
+}
+
+/** Shows which set is being played. The browser closes the popover on Escape or a tap elsewhere. */
+function infoButton(set: store.PuzzleSet, items: store.Item[], attempts: store.Attempt[]): HTMLElement[] {
+  const popover = h('div', { className: 'card set-info', popover: 'auto' });
+  const button = iconButton(INFO, 'Current set', () => {}, 'quiet icon');
+  button.popoverTargetElement = popover;
+  popover.addEventListener('beforetoggle', (event) => {
+    if ((event as ToggleEvent).newState !== 'open') return;
+    popover.replaceChildren(h('h2', {}, set.name), h('p', { className: 'muted' }, describeSet(set, items.length)), statistics(items, attempts));
+    const { bottom, right } = button.closest('header')!.getBoundingClientRect();
+    popover.style.top = `${bottom + 4}px`;
+    popover.style.right = `${document.documentElement.clientWidth - right}px`;
+  });
+  return [button, popover];
 }
 
 function soundButton(): HTMLElement {
@@ -47,8 +66,8 @@ function soundButton(): HTMLElement {
   return button;
 }
 
-export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): Promise<void> {
-  unlockSound();
+/** Runs until `signal` is aborted, when another screen is opened. */
+export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<void> {
   const items = await store.listItems(set.id);
   const leadMoves = leadMovesOf(set);
   // Without a connection those puzzles simply start at the tactic.
@@ -58,19 +77,20 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       .then(() => store.saveItems(incomplete))
       .catch(() => {});
   }
+  const attempts = await store.listAttempts(set.id);
+  if (signal.aborted) return;
   /** How long each first-try solve took, oldest first. */
-  const solveTimes = (await store.listAttempts(set.id)).filter((a) => !a.retry && a.outcome !== 'failed').map((a) => a.ms);
+  const solveTimes = attempts.filter((a) => !a.retry && a.outcome !== 'failed').map((a) => a.ms);
   let ground: Api | undefined;
   /** Stops the timers and key handler of the puzzle being left. */
   let leave = () => {};
 
-  const exit = () => {
+  signal.addEventListener('abort', () => {
     leave();
     ground?.destroy();
-    void goHome();
-  };
+  });
   const header = (...tools: HTMLElement[]) =>
-    h('header', {}, h('button', { className: 'quiet', onclick: exit }, '← Sets'), h('div', { className: 'tools' }, ...tools, soundButton()));
+    h('header', {}, h('button', { className: 'quiet', onclick: openHome }, '← Sets'), h('div', { className: 'tools' }, ...tools, soundButton()));
 
   /** Goes on for as long as the user wants: once nothing is due or new, puzzles come back early. */
   function next() {
@@ -80,7 +100,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     const item = buildQueue(items, new Date()).next;
     // The screen does not tell whether the puzzle was seen before: that would be a hint.
     if (item) present(item);
-    else exit();
+    else openHome();
   }
 
   /** With `replay`, shows a puzzle again, from the given side, without recording the result. */
@@ -122,7 +142,7 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
     const saveError = h('p', { className: 'error', role: 'alert' });
     app().className = 'train';
     app().replaceChildren(
-      header(iconButton(FLIP, 'Flip board', () => ground?.toggleOrientation(), 'quiet icon')),
+      header(...infoButton(set, items, attempts), iconButton(FLIP, 'Flip board', () => ground?.toggleOrientation(), 'quiet icon')),
       boardWrap,
       h('div', { className: 'panel' }, clock, feedback, actions, saveError),
     );
@@ -171,8 +191,10 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       const retry = item.progress.retryAt !== null || seenToday(item.progress, now);
       item.progress = record(item.progress, outcome, now, relativeTime(ms, solveTimes));
       if (outcome === 'solved' && !retry) solveTimes.push(ms);
+      const attempt: store.Attempt = { setId: set.id, puzzleId: puzzle.id, at: now, outcome, ms, retry };
+      attempts.push(attempt);
       try {
-        await store.saveAttempt(item, { setId: set.id, puzzleId: puzzle.id, at: now, outcome, ms, retry });
+        await store.saveAttempt(item, attempt);
       } catch {
         saveError.textContent = 'This result could not be saved. The device may be out of storage.';
       }

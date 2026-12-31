@@ -54,6 +54,10 @@ export async function listSets(): Promise<PuzzleSet[]> {
   return sets.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 
+export async function getSet(id: string): Promise<PuzzleSet | undefined> {
+  return (await open()).get('sets', id);
+}
+
 export async function listItems(setId: string): Promise<Item[]> {
   const items = await (await open()).getAllFromIndex('items', 'set', setId);
   return items.sort((a, b) => a.order - b.order);
