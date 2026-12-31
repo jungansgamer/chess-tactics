@@ -2,7 +2,11 @@ import { CAPTURE, MOVE, render } from './wood';
 
 const MUTED_KEY = 'muted';
 
+/** Running audio uses battery even in silence. Longer than any wait between a tap and the moves the app then plays. */
+const IDLE_MS = 30_000;
+
 let context: AudioContext | undefined;
+let idle: ReturnType<typeof setTimeout> | undefined;
 const buffers = new Map<boolean, AudioBuffer>();
 
 export const isMuted = () => localStorage.getItem(MUTED_KEY) === '1';
@@ -10,12 +14,20 @@ export const setMuted = (muted: boolean) => localStorage.setItem(MUTED_KEY, mute
 
 /** Browsers only allow audio after a tap or click, so call this directly from one. */
 export function unlockSound(): void {
+  if (isMuted()) return;
   context ??= new AudioContext();
-  if (context.state !== 'running') context.resume().catch(() => {});
+  // Also when it is running, because a pause may be on its way.
+  context.resume().catch(() => {});
+  pauseWhenIdle();
+}
+
+function pauseWhenIdle(): void {
+  clearTimeout(idle);
+  idle = setTimeout(() => context?.suspend().catch(() => {}), IDLE_MS);
 }
 
 /**
- * Phones stop the audio when the app goes to the background or a call comes in, and it stays stopped, so any tap restarts it.
+ * The audio stops when idle, and phones stop it when the app goes to the background or a call comes in. Any tap restarts it.
  * Touching the board gives no click event, hence touchend.
  */
 export function keepSoundUnlocked(): void {
@@ -39,6 +51,7 @@ const MAX_DELAY = 500;
 export function playMove(capture: boolean): void {
   if (isMuted() || !context) return;
   const ctx = context;
+  pauseWhenIdle();
   if (ctx.state === 'running') {
     start(ctx, capture);
     return;
