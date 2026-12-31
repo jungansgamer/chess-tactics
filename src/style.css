@@ -12,6 +12,8 @@
   --bad: light-dark(#b3261e, #ff8078);
 }
 * { box-sizing: border-box; }
+/* Quick taps must not zoom the page. Scrolling and pinch zoom still work. */
+html { touch-action: manipulation; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
 #app { max-width: 640px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
 h1 { font-size: 1.75rem; line-height: 1.2; margin: 16px 0; }
