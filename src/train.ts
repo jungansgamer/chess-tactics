@@ -224,6 +224,16 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
       });
     }
 
+    /** Shows the opponent's first move again. The clock, if running, goes on. */
+    function replayFirstMove() {
+      if (busy) return;
+      board.cancelMove();
+      boardWrap.querySelector('.promotion')?.remove();
+      run.takeBackFirst();
+      lastMove = [];
+      opponentMove(prompt);
+    }
+
     /**
      * The whole line should be worked out before playing it, so it has to follow quickly once the player says they are
      * ready or, when starting 0 moves back, from the first good move.
@@ -275,6 +285,7 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
         fail('Puzzle failed', 'Not the best move.');
       } else if (result === 'correct') {
         startClock();
+        replayButton.remove();
         say('Good move', '', 'good');
         sync(uci);
         opponentMove('Keep going.');
@@ -332,6 +343,8 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
 
     const prompt = `Find the best move for ${player}.`;
     const solutionButton = h('button', { onclick: () => active && showSolution() }, 'Show solution');
+    // Last in the row, so nothing moves when it goes away after the player's first move.
+    const replayButton = h('button', { onclick: replayFirstMove }, 'Replay move');
 
     const readyButton = h('button', { className: 'primary', onclick: startTactic }, "I'm ready");
     const list = h('p', { className: 'notation' });
@@ -349,7 +362,7 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
         say(`You play ${player}`, 'Follow these moves in your head.');
         readyButton.focus({ preventScroll: true });
       } else {
-        actions.replaceChildren(solutionButton);
+        actions.replaceChildren(solutionButton, replayButton);
         say(`You play ${player}`, '');
         opponentMove(prompt);
       }
@@ -357,7 +370,7 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
 
     function startTactic() {
       list.replaceChildren();
-      actions.replaceChildren(solutionButton);
+      actions.replaceChildren(solutionButton, replayButton);
       busy = false;
       sync(run.advance());
       say('Your turn', prompt);

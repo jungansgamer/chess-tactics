@@ -70,6 +70,13 @@ export class PuzzleRun {
     return uci;
   }
 
+  /** Takes back the opponent's first move, so it can be played again. Only before the player has moved. */
+  takeBackFirst() {
+    if (this.index !== 1) throw new Error('Not right after the first move');
+    this.chess.undo();
+    this.index = 0;
+  }
+
   /** Tries the player's move. A wrong move leaves the position unchanged. */
   play(uci: string): MoveResult {
     const expected = this.expected;

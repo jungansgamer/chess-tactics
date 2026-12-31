@@ -15,6 +15,16 @@ test('plays the opponent move first, then follows the line', () => {
   expect(run.solved).toBe(true);
 });
 
+test('the first move can be taken back and played again, until the player moves', () => {
+  const run = new PuzzleRun(longLine);
+  run.advance();
+  run.takeBackFirst();
+  expect(run.chess.fen()).toBe(new PuzzleRun(longLine).chess.fen());
+  expect(run.advance()).toBe('e7e5');
+  expect(run.play('g1f3')).toBe('correct');
+  expect(() => run.takeBackFirst()).toThrow();
+});
+
 test('a wrong move leaves the position unchanged, so the solution can be shown from there', () => {
   const run = new PuzzleRun(longLine);
   run.advance();

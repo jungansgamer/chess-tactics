@@ -25,6 +25,7 @@ Every push to `main` is tested and published to GitHub Pages.
   at least twice as long shortens the interval, at most half as long extends it. The app only shows solved or failed.
 - No daily limit: due reviews come first, then new puzzles. Once all have been seen, they come back early as extra
   practice, and solving one again on the same day does not change its schedule.
+- Replay move button: shows the opponent's first move again, until you make yours. It does not stop the 10 seconds.
 - Retry button after a puzzle: practice only, it does not change the schedule.
 
 ## Starting earlier
