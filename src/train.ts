@@ -4,7 +4,7 @@ import type { Key } from '@lichess-org/chessground/types';
 import { addMissingLeads } from './catalog';
 import { app, h } from './dom';
 import { leadIn, PuzzleRun } from './puzzle';
-import { openHome } from './router';
+import { openHome, savedView, saveView } from './router';
 import { buildQueue, record, relativeTime, seenToday, type Outcome } from './schedule';
 import { describeSet, LINE_SECONDS, leadMovesOf } from './settings';
 import { isMuted, playMove, setMuted, unlockSound } from './sound';
@@ -92,6 +92,9 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
   const header = (...tools: HTMLElement[]) =>
     h('header', {}, h('button', { className: 'quiet', onclick: openHome }, '← Sets'), h('div', { className: 'tools' }, ...tools, soundButton()));
 
+  /** What was on screen before a refresh. Only for the first puzzle: one that returns later gets a new side. */
+  let refreshed = savedView();
+
   /** Goes on for as long as the user wants: once nothing is due or new, puzzles come back early. */
   function next() {
     leave();
@@ -109,6 +112,10 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
     const run = new PuzzleRun(puzzle);
     const lead = leadIn(puzzle, leadMoves);
     const player = run.chess.turn() === 'w' ? 'black' : 'white';
+    // Random, so tactics are learned from both sides of the board.
+    const side = replay ?? (refreshed?.puzzleId === puzzle.id ? refreshed.side : Math.random() < 0.5 ? 'white' : 'black');
+    refreshed = undefined;
+    saveView({ puzzleId: puzzle.id, side });
     let recorded = replay !== undefined;
     let active = true;
     let busy = true;
@@ -130,6 +137,11 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
     const thinkingTime = () => elapsed + (document.hidden ? 0 : performance.now() - since);
     document.addEventListener('visibilitychange', onVisibility);
 
+    const flip = () => {
+      board.toggleOrientation();
+      saveView({ puzzleId: puzzle.id, side: board.state.orientation });
+    };
+
     const boardEl = h('div', { className: 'board' });
     const boardWrap = h('div', { className: 'board-wrap' }, boardEl);
     const clock = h('div', { className: 'clock', 'aria-hidden': 'true' });
@@ -142,15 +154,14 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
     const saveError = h('p', { className: 'error', role: 'alert' });
     app().className = 'train';
     app().replaceChildren(
-      header(...infoButton(set, items, attempts), iconButton(FLIP, 'Flip board', () => ground?.toggleOrientation(), 'quiet icon')),
+      header(...infoButton(set, items, attempts), iconButton(FLIP, 'Flip board', flip, 'quiet icon')),
       boardWrap,
       h('div', { className: 'panel' }, clock, feedback, actions, saveError),
     );
 
     ground = Chessground(boardEl, {
       fen: lead?.fen ?? puzzle.fen,
-      // Random, so tactics are learned from both sides of the board.
-      orientation: replay ?? (Math.random() < 0.5 ? 'white' : 'black'),
+      orientation: side,
       movable: { free: false, color: undefined, showDests: true, events: { after: onMove } },
       // Castling is played by moving the king two squares, so do not offer the rook's square.
       premovable: { additionalPremoveRequirements: ({ role, orig, dest }) => role !== 'king' || Math.abs(orig.pos[0] - dest.pos[0]) <= 2 },

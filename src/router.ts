@@ -43,3 +43,13 @@ export function openHome(): void {
     render();
   }
 }
+
+/** The side of the board a puzzle is seen from. */
+export interface View {
+  puzzleId: string;
+  side: 'white' | 'black';
+}
+
+/** Kept with the address, so it survives a refresh but not opening the set again. */
+export const savedView = (): View | undefined => history.state?.view;
+export const saveView = (view: View) => history.replaceState({ ...history.state, view }, '');
