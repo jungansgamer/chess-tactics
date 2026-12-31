@@ -33,10 +33,29 @@ function buffer(ctx: AudioContext, capture: boolean): AudioBuffer {
   return made;
 }
 
+/** A sound that could only start later than this would no longer match its move. */
+const MAX_DELAY = 500;
+
 export function playMove(capture: boolean): void {
-  if (isMuted() || context?.state !== 'running') return;
+  if (isMuted() || !context) return;
+  const ctx = context;
+  if (ctx.state === 'running') {
+    start(ctx, capture);
+    return;
+  }
+  // The tap that plays a move may also be the one restarting the audio, which takes a moment.
+  const asked = performance.now();
+  ctx
+    .resume()
+    .then(() => {
+      if (performance.now() - asked < MAX_DELAY) start(ctx, capture);
+    })
+    .catch(() => {});
+}
+
+function start(ctx: AudioContext, capture: boolean): void {
   // No two knocks on a real board sound exactly the same.
-  const source = new AudioBufferSourceNode(context, { buffer: buffer(context, capture), playbackRate: 0.96 + Math.random() * 0.08 });
-  source.connect(context.destination);
+  const source = new AudioBufferSourceNode(ctx, { buffer: buffer(ctx, capture), playbackRate: 0.96 + Math.random() * 0.08 });
+  source.connect(ctx.destination);
   source.start();
 }
