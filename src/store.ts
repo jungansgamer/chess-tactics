@@ -7,8 +7,6 @@ export interface PuzzleSet {
   name: string;
   min: number;
   max: number;
-  /** A correct solve that takes longer than this counts as slow. */
-  slowSeconds: number;
   createdAt: Date;
 }
 
@@ -25,7 +23,8 @@ export interface Attempt {
   setId: string;
   puzzleId: string;
   at: Date;
-  outcome: Outcome;
+  /** Older versions also stored 'slow', for a slow solve. */
+  outcome: Outcome | 'slow';
   ms: number;
   /** A retry after a failure, or a repeat on the same day; left out of the success rate. */
   retry: boolean;

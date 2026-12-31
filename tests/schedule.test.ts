@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { buildQueue, newProgress, record, type Outcome, type Progress } from '../src/schedule';
+import { buildQueue, newProgress, record, relativeTime, type Outcome, type Progress } from '../src/schedule';
 
 const start = new Date(2026, 0, 5, 12, 0);
 const plus = (minutes: number, from = start) => new Date(from.getTime() + minutes * 60_000);
@@ -8,10 +8,23 @@ const attempt = (outcome: Outcome, p = newProgress(start), at = start) => record
 const item = (id: string, progress: Progress) => ({ id, progress });
 const ids = (list: { id: string }[]) => list.map((i) => i.id);
 
-test('failed comes back before slow, and slow before solved', () => {
-  const [failed, slow, solved] = (['failed', 'slow', 'solved'] as const).map((o) => attempt(o).card.due.getTime());
-  expect(failed).toBeLessThan(slow);
-  expect(slow).toBeLessThan(solved);
+test('failed comes back first, then slow, usual and quick solves', () => {
+  const solved = (relative: number) => record(newProgress(start), 'solved', start, relative).card.due.getTime();
+  expect(attempt('failed').card.due.getTime()).toBeLessThan(solved(2));
+  expect(solved(2)).toBeLessThan(solved(1));
+  expect(solved(1)).toBeLessThan(solved(0.5));
+});
+
+test('the time of a failed attempt does not matter', () => {
+  expect(record(newProgress(start), 'failed', start, 0.1)).toEqual(record(newProgress(start), 'failed', start, 9));
+});
+
+test('solve time is relative to the median of recent solves, once there are enough', () => {
+  expect(relativeTime(90, Array(9).fill(10))).toBe(1);
+  expect(relativeTime(90, Array(10).fill(10))).toBe(9);
+  expect(relativeTime(30, [...Array(5).fill(10), ...Array(5).fill(20)])).toBe(2);
+  expect(relativeTime(30, [10, 10, 10, 10, 10, 15, 900, 900, 900, 900, 900])).toBe(2);
+  expect(relativeTime(20, [...Array(100).fill(900), ...Array(50).fill(10)])).toBe(2);
 });
 
 test('a failed puzzle returns after 10 minutes and again the next day', () => {

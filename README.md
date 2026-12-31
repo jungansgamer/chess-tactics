@@ -19,7 +19,8 @@ Every push to `main` is tested and published to GitHub Pages.
 
 - Failed (any wrong move, solution shown, or not finished within 10 seconds of the first good move): again after 10 minutes, then the next day.
 - Solved: intervals grow from days to months, using FSRS.
-- Solved slowly (over the set's time limit): shorter intervals than a quick solve.
+- Solve time is recorded and compared with your median over the set's last 50 first-try solves (once there are 10): taking
+  at least twice as long shortens the interval, at most half as long extends it. The app only shows solved or failed.
 - No daily limit: due reviews come first, then new puzzles. Once all have been seen, they come back early as extra
   practice, and solving one again on the same day does not change its schedule.
 - Retry button after a puzzle: practice only, it does not change the schedule.

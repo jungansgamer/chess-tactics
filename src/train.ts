@@ -4,7 +4,7 @@ import type { Key } from '@lichess-org/chessground/types';
 import { addMissingLeads } from './catalog';
 import { app, h } from './dom';
 import { leadIn, PuzzleRun } from './puzzle';
-import { buildQueue, record, seenToday, type Outcome } from './schedule';
+import { buildQueue, record, relativeTime, seenToday, type Outcome } from './schedule';
 import { LINE_SECONDS, leadMoves, MAX_LEAD_MOVES, setLeadMoves } from './settings';
 import { isMuted, playMove, setMuted, unlockSound } from './sound';
 import * as store from './store';
@@ -59,6 +59,8 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       .then(() => store.saveItems(incomplete))
       .catch(() => {});
   }
+  /** How long each first-try solve took, oldest first. */
+  const solveTimes = (await store.listAttempts(set.id)).filter((a) => !a.retry && a.outcome !== 'failed').map((a) => a.ms);
   let ground: Api | undefined;
   /** Stops the timers and key handler of the puzzle being left. */
   let leave = () => {};
@@ -166,10 +168,12 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
       if (recorded) return;
       recorded = true;
       const now = new Date();
+      const ms = Math.round(thinkingTime());
       const retry = item.progress.retryAt !== null || seenToday(item.progress, now);
-      item.progress = record(item.progress, outcome, now);
+      item.progress = record(item.progress, outcome, now, relativeTime(ms, solveTimes));
+      if (outcome === 'solved' && !retry) solveTimes.push(ms);
       try {
-        await store.saveAttempt(item, { setId: set.id, puzzleId: puzzle.id, at: now, outcome, ms: Math.round(thinkingTime()), retry });
+        await store.saveAttempt(item, { setId: set.id, puzzleId: puzzle.id, at: now, outcome, ms, retry });
       } catch {
         saveError.textContent = 'This result could not be saved. The device may be out of storage.';
       }
@@ -251,12 +255,10 @@ export async function train(set: store.PuzzleSet, goHome: () => Promise<void>): 
 
     function finish() {
       stopTimers();
-      const slow = thinkingTime() > set.slowSeconds * 1000;
       const failed = recorded;
-      void save(slow ? 'slow' : 'solved');
+      void save('solved');
       if (replay) say('Solved!', 'Only your first attempt counts.', 'good');
       else if (failed) say('Solved', 'Not on the first try, so it will come back soon.', 'bad');
-      else if (slow) say('Solved, slowly', 'It will come back a bit sooner.', 'slow');
       else say('Solved!', '', 'good');
       showResult();
     }

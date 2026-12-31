@@ -83,7 +83,6 @@ async function createForm(open: boolean): Promise<HTMLElement> {
   const min = number('min', 1400, low, high - 100, 100);
   const max = number('max', 1600, low + 100, high, 100);
   const size = number('size', 200, 10, 1000);
-  const slow = number('slow', 60, 5, 600);
   const name = h('input', { name: 'name', placeholder: 'Optional', maxLength: 60 });
   const error = h('p', { className: 'error', role: 'alert' });
   const submit = h('button', { className: 'primary', type: 'submit' }, 'Create set');
@@ -108,7 +107,6 @@ async function createForm(open: boolean): Promise<HTMLElement> {
               name: name.value.trim() || `Tactics ${from}–${to}`,
               min: from,
               max: to,
-              slowSeconds: slow.valueAsNumber,
               createdAt: new Date(),
             },
             puzzles,
@@ -123,10 +121,9 @@ async function createForm(open: boolean): Promise<HTMLElement> {
       },
     },
     h('div', { className: 'fields' }, field('Lowest rating', min), field('Highest rating', max)),
-    h('div', { className: 'fields' }, field('Puzzles in set', size), field('Slow after (seconds)', slow)),
-    field('Name', name),
+    h('div', { className: 'fields' }, field('Puzzles in set', size), field('Name', name)),
     h('p', { className: 'muted' }, `Work out the whole line first: after your first good move you have ${LINE_SECONDS} seconds to finish it.`),
-    h('p', { className: 'muted' }, 'Failed puzzles return after 10 minutes and the next day. Slow solves return sooner than quick ones.'),
+    h('p', { className: 'muted' }, 'Failed puzzles return after 10 minutes and the next day.'),
     error,
     submit,
   );

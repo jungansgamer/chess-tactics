@@ -8,7 +8,6 @@
   --accent: light-dark(#1f6f54, #e9c46a);
   --on-accent: light-dark(#ffffff, #1c2321);
   --good: light-dark(#1f7a3d, #8fd694);
-  --slow: light-dark(#8a5700, #ffc043);
   --bad: light-dark(#b3261e, #ff8078);
 }
 * { box-sizing: border-box; }
@@ -62,7 +61,6 @@ header .tools { display: flex; margin-right: -10px; }
 /* The outline keeps the black king visible on the dark theme. */
 .side piece { position: static; display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 1px var(--muted)); }
 .feedback.good strong { color: var(--good); }
-.feedback.slow strong { color: var(--slow); }
 .feedback.bad strong { color: var(--bad); }
 .notation { margin-top: 12px; font-size: 1.15rem; line-height: 1.7; font-variant-numeric: tabular-nums; }
 .notation span { white-space: nowrap; margin-right: 8px; }

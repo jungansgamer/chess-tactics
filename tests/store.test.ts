@@ -4,7 +4,7 @@ import { record } from '../src/schedule';
 import * as store from '../src/store';
 
 const now = new Date(2026, 0, 5, 12);
-const set = (id: string) => ({ id, name: id, min: 1400, max: 1600, slowSeconds: 60, createdAt: now });
+const set = (id: string) => ({ id, name: id, min: 1400, max: 1600, createdAt: now });
 const puzzle = (id: string) => ({ id, fen: 'f', moves: 'm', rating: 1500 });
 
 test('progress survives export, delete and import', async () => {
