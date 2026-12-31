@@ -232,7 +232,7 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
       if (clock.classList.contains('running')) return;
       clock.style.animationDuration = `${LINE_SECONDS}s`;
       clock.classList.add('running');
-      later(() => showSolution("Time's up", `Work out the whole line before ${lead ? "pressing I'm ready" : 'your first move'}.`), LINE_SECONDS * 1000);
+      later(() => fail("Time's up", `Work out the whole line before ${lead ? "pressing I'm ready" : 'your first move'}.`), LINE_SECONDS * 1000);
     }
 
     /** Also stops an opponent move that is on its way. */
@@ -272,7 +272,7 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
     function attempt(uci: string) {
       const result = run.play(uci);
       if (result === 'wrong') {
-        showSolution('Not the best move', 'Here is the solution.');
+        fail('Puzzle failed', 'Not the best move.');
       } else if (result === 'correct') {
         startClock();
         say('Good move', '', 'good');
@@ -292,16 +292,22 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
       showResult();
     }
 
-    function showSolution(heading = 'Here is the solution', text = '') {
+    /** Ends the attempt. The solution stays hidden until asked for, so the puzzle can be retried without knowing it. */
+    function fail(heading: string, text: string) {
       stopTimers();
       board.cancelMove();
       boardWrap.querySelector('.promotion')?.remove();
       void save('failed');
       busy = true;
       sync();
-      actions.replaceChildren();
       list.replaceChildren();
       say(heading, text, 'bad');
+      showResult();
+    }
+
+    function showSolution() {
+      fail('Here is the solution', '');
+      actions.replaceChildren();
       const step = () => {
         const move = run.advance();
         sync(move);
@@ -320,6 +326,7 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
         present(item, side);
       };
       actions.replaceChildren(button, h('button', { onclick: retry }, 'Retry'));
+      if (!run.solved) actions.append(solutionButton);
       button.focus({ preventScroll: true });
     }
 
