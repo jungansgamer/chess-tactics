@@ -25,6 +25,11 @@ Every push to `main` is tested and published to GitHub Pages.
   practice, and solving one again on the same day does not change its schedule.
 - Retry button after a puzzle: practice only, it does not change the schedule.
 
+## Starting earlier
+
+A set can start its puzzles up to 8 moves before the tactic, showing the moves to follow mentally. This is chosen when
+creating the set and stays fixed.
+
 ## Puzzles
 
 `public/puzzles` holds up to 1000 puzzles per 100 rating points, taken from the

@@ -1,7 +1,7 @@
 import { loadBands, pickPuzzles } from './catalog';
 import { app, h } from './dom';
 import { buildQueue } from './schedule';
-import { LINE_SECONDS } from './settings';
+import { LINE_SECONDS, leadMovesOf, MAX_LEAD_MOVES } from './settings';
 import * as store from './store';
 import { train } from './train';
 import { reloadIfUpdated } from './update';
@@ -37,13 +37,15 @@ async function setCard(set: store.PuzzleSet): Promise<HTMLElement> {
   const attempts = allAttempts.filter((a) => !a.retry);
   const correct = attempts.filter((a) => a.outcome !== 'failed').length;
   const accuracy = attempts.length ? `${Math.round((100 * correct) / attempts.length)}%` : '–';
+  const lead = leadMovesOf(set);
+  const start = lead ? ` · starts ${lead} ${lead === 1 ? 'move' : 'moves'} earlier` : '';
   const stat = (value: string | number, label: string) => h('div', {}, h('strong', {}, String(value)), h('span', {}, label));
 
   return h(
     'section',
     { className: 'card' },
     h('h2', {}, set.name),
-    h('p', { className: 'muted' }, `Rated ${set.min}–${set.max} · ${items.length} puzzles`),
+    h('p', { className: 'muted' }, `Rated ${set.min}–${set.max} · ${items.length} puzzles${start}`),
     h(
       'div',
       { className: 'stats' },
@@ -83,6 +85,7 @@ async function createForm(open: boolean): Promise<HTMLElement> {
   const min = number('min', 1400, low, high - 100, 100);
   const max = number('max', 1600, low + 100, high, 100);
   const size = number('size', 200, 10, 1000);
+  const lead = number('lead', 0, 0, MAX_LEAD_MOVES);
   const name = h('input', { name: 'name', placeholder: 'Optional', maxLength: 60 });
   const error = h('p', { className: 'error', role: 'alert' });
   const submit = h('button', { className: 'primary', type: 'submit' }, 'Create set');
@@ -107,6 +110,7 @@ async function createForm(open: boolean): Promise<HTMLElement> {
               name: name.value.trim() || `Tactics ${from}–${to}`,
               min: from,
               max: to,
+              leadMoves: lead.valueAsNumber,
               createdAt: new Date(),
             },
             puzzles,
@@ -121,7 +125,9 @@ async function createForm(open: boolean): Promise<HTMLElement> {
       },
     },
     h('div', { className: 'fields' }, field('Lowest rating', min), field('Highest rating', max)),
-    h('div', { className: 'fields' }, field('Puzzles in set', size), field('Name', name)),
+    h('div', { className: 'fields' }, field('Puzzles in set', size), field('Start moves earlier', lead)),
+    field('Name', name),
+    h('p', { className: 'muted' }, 'Starting earlier shows a previous position and the moves to follow in your head. It cannot be changed later.'),
     h('p', { className: 'muted' }, `Work out the whole line first: after your first good move you have ${LINE_SECONDS} seconds to finish it.`),
     h('p', { className: 'muted' }, 'Failed puzzles return after 10 minutes and the next day.'),
     error,

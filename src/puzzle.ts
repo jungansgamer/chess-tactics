@@ -15,10 +15,6 @@ export interface LeadIn {
   fen: string;
   /** Moves from there up to the tactic, one entry per move number: "12. Nf3 Nc6" or "12... Nc6". */
   notation: string[];
-  /** How many moves back it starts. Fewer than asked for when the known moves run out. */
-  moves: number;
-  /** Whether a start one move earlier is known. */
-  hasEarlier: boolean;
 }
 
 /** Goes back `fullMoves` moves from the tactic, or as many as the game had. The last one is the opponent's. */
@@ -39,7 +35,7 @@ export function leadIn(puzzle: Puzzle, fullMoves: number): LeadIn | null {
     else if (i === start) notation.push(`${number}... ${san}`);
     else notation[notation.length - 1] += ` ${san}`;
   });
-  return { fen, notation, moves: Math.ceil((moves.length - start) / 2), hasEarlier: start > 0 };
+  return { fen, notation };
 }
 
 export type MoveResult = 'wrong' | 'correct' | 'solved';

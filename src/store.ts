@@ -7,6 +7,8 @@ export interface PuzzleSet {
   name: string;
   min: number;
   max: number;
+  /** How many full moves before the tactic its puzzles start. Missing in older sets: read it with `leadMovesOf`. */
+  leadMoves?: number;
   createdAt: Date;
 }
 
