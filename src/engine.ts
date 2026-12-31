@@ -63,7 +63,7 @@ export class Engine {
     const position = `position fen ${fen}${moves.length ? ` moves ${moves.join(' ')}` : ''}`;
     const [worker, search] = await Promise.all([this.started, searchCommand()]);
     return new Promise((resolve, reject) => {
-      // Ends a search nobody waits for any more, such as after resigning.
+      // Ends a search nobody waits for any more, such as after restarting.
       if (this.waiting.length) worker.postMessage('stop');
       this.waiting.push({ resolve, reject });
       worker.postMessage(position);

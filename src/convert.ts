@@ -65,7 +65,6 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
     leave();
     ground?.destroy();
     const game = new Conversion(position, saved?.moves);
-    game.resigned = saved?.resigned ?? false;
     const { chess, player } = game;
     let active = true;
     leave = () => {
@@ -75,7 +74,7 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
     /** How many moves are played on the board. Fewer than in the game while looking back. */
     let shown = game.moves.length;
 
-    const save = () => saveGame({ position, moves: game.moves, resigned: game.resigned, side: board.state.orientation });
+    const save = () => saveGame({ position, moves: game.moves, side: board.state.orientation });
     const flip = () => {
       board.toggleOrientation();
       save();
@@ -180,6 +179,7 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
         movable: { color: locked ? undefined : player, dests: locked || !game.playersTurn ? new Map() : (destinations(chess) as Map<Key, Key[]>) },
       });
       showMoves();
+      restartButton.disabled = !game.moves.length;
     }
 
     function onMove(from: Key, to: Key) {
@@ -210,21 +210,21 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
         // On battery the answer is almost instant, too soon to follow on the board.
         const pause = new Promise((resolve) => setTimeout(resolve, MIN_REPLY_MS));
         const [uci] = await Promise.all([engine.bestMove(position.fen, game.moves), pause]);
-        if (!active || game.result) return;
+        if (!active) return;
         play(uci);
         // Goes through onMove like any other move. One that is no longer legal is dropped.
         if (!game.result) board.playPremove();
       } catch {
-        if (!active || game.result) return;
+        if (!active) return;
         board.cancelPremove();
         say('Stockfish did not answer', 'Check your connection and try again.', 'bad');
         const again = () => {
           engine.close();
           engine = new Engine();
-          showResign();
+          showActions();
           proceed();
         };
-        actions.replaceChildren(h('button', { className: 'primary', onclick: again }, 'Try again'), resignButton);
+        actions.replaceChildren(h('button', { className: 'primary', onclick: again }, 'Try again'), restartButton, newButton);
       }
     }
 
@@ -233,32 +233,28 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
       board.cancelMove();
       board.cancelPremove();
       say(heading, text, won ? 'good' : 'bad');
-      const retry = h('button', { onclick: () => start(position, { position, moves: [], resigned: false, side: board.state.orientation }) }, 'Retry');
-      const another = h('button', { onclick: () => next(position.id) }, 'New position');
-      const choices = won ? [another, retry] : [retry, another];
+      const choices = won ? [newButton, restartButton] : [restartButton, newButton];
       choices[0].className = 'primary';
       actions.replaceChildren(...choices);
       choices[0].focus({ preventScroll: true });
     }
 
-    function resign() {
-      boardWrap.querySelector('.promotion')?.remove();
-      game.resigned = true;
-      save();
-      sync();
-      finish();
-    }
+    const restart = () => start(position, { position, moves: [], side: board.state.orientation });
+    const another = () => next(position.id);
 
-    /** Asks first: a slip of the finger must not end a long game. Resigning is not where the first button was. */
-    function confirmResign() {
-      const keep = h('button', { onclick: showResign }, 'Keep playing');
-      actions.replaceChildren(keep, h('button', { onclick: resign }, 'Yes, resign'));
+    /** Leaves the game. Asks first if it is under way: a slip of the finger must not end a long one. */
+    function leaveGame(question: string, action: () => void) {
+      if (!game.moves.length || game.result) return action();
+      const keep = h('button', { onclick: showActions }, 'Keep playing');
+      // Not where the first button was, so a double tap does not confirm.
+      actions.replaceChildren(keep, h('button', { onclick: action }, question));
       keep.focus({ preventScroll: true });
     }
-    const resignButton = h('button', { onclick: confirmResign }, 'Resign');
-    const showResign = () => actions.replaceChildren(resignButton);
+    const restartButton = h('button', { onclick: () => leaveGame('Yes, restart', restart) }, 'Restart');
+    const newButton = h('button', { onclick: () => leaveGame('Yes, new position', another) }, 'New position');
+    const showActions = () => actions.replaceChildren(restartButton, newButton);
 
-    showResign();
+    showActions();
     save();
     proceed();
     if (!game.moves.length && !game.result) say(`You play ${player}`, `${tier.name}: you are at +${(position.cp / 100).toFixed(1)}. Win it.`);

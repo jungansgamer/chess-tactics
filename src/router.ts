@@ -72,7 +72,6 @@ export interface SavedGame {
   position: WinningPosition;
   /** UCI moves played from there. */
   moves: string[];
-  resigned: boolean;
   side: 'white' | 'black';
 }
 

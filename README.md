@@ -36,7 +36,8 @@ creating the set and stays fixed.
 ## Convert the win
 
 Play a winning position from a real game against Stockfish, as the winning side and moving first. Only checkmate counts:
-a draw does not. The buttons below the board, or the arrow keys, look back through the moves. You can resign at any time, and retry the same position as often as you like.
+a draw does not. The buttons below the board, or the arrow keys, look back through the moves. You can restart
+the same position, or move on to a new one, at any time.
 
 | Tier        | Advantage    |
 | ----------- | ------------ |

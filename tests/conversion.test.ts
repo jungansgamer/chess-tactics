@@ -36,12 +36,6 @@ test('the moves can be listed and looked back at', () => {
   expect(black.turns).toEqual([{ number: 30, black: 'Ra2' }, { number: 31, white: 'h3' }]);
 });
 
-test('resigning ends the game', () => {
-  const game = new Conversion(at('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1'));
-  game.resigned = true;
-  expect(game.result?.won).toBe(false);
-});
-
 test('positions do not come back until all have been seen, and then not twice in a row', () => {
   const positions = ['a', 'b', 'c'].map((id) => ({ ...at(''), id }));
   expect(choosePosition(positions, new Set(['a', 'c'])).id).toBe('b');

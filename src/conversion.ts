@@ -28,7 +28,6 @@ export class Conversion {
   readonly player: 'white' | 'black';
   /** UCI moves played so far. */
   readonly moves: string[] = [];
-  resigned = false;
 
   constructor(readonly position: WinningPosition, moves: string[] = []) {
     this.chess = new Chess(position.fen);
@@ -66,7 +65,6 @@ export class Conversion {
   /** Undefined while the game goes on. Draws by repetition and the fifty-move rule need no claim. */
   get result(): Result | undefined {
     const { chess } = this;
-    if (this.resigned) return { won: false, heading: 'You resigned', text: '' };
     if (chess.isCheckmate()) {
       if (this.playersTurn) return { won: false, heading: 'Checkmated', text: 'Stockfish turned it around.' };
       const count = Math.ceil(this.moves.length / 2);
