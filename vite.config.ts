@@ -3,6 +3,15 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ mode }) => ({
   base: './',
+  build: {
+    rolldownOptions: {
+      output: {
+        // Stockfish looks for its .wasm beside its script, under the same name, so these two get no hash. Outside
+        // assets/, the offline cache knows their names do not tell versions apart.
+        assetFileNames: ({ names }) => (names[0]?.startsWith('stockfish') ? 'engine/[name][extname]' : 'assets/[name]-[hash][extname]'),
+      },
+    },
+  },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',

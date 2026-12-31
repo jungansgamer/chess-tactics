@@ -19,6 +19,16 @@ export async function searchCommand(): Promise<string> {
   return battery?.charging ? `go movetime ${MOVE_MS}` : `go nodes ${NODES} movetime ${MOVE_MS}`;
 }
 
+/** Longer than starting up or a move ever takes. Some failures inside the worker are never reported. */
+const TIMEOUT_MS = 15_000;
+
+function withTimeout<T>(promise: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Stockfish does not answer.')), TIMEOUT_MS);
+    promise.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
 /** Stockfish, in the background. */
 export class Engine {
   private worker: Worker | undefined;
@@ -34,13 +44,15 @@ export class Engine {
   }
 
   private async start(): Promise<Worker> {
-    // Fetched here because the worker does not report a failed download.
+    // The worker does not report a failed download, so try it here. The worker then gets it from the cache.
     const response = await fetch(wasmUrl);
     if (!response.ok) throw new Error(`Could not load Stockfish (${response.status}).`);
-    const wasm = URL.createObjectURL(await response.blob());
+    await response.arrayBuffer();
     if (this.closed) throw new Error('Closed');
-    const worker = (this.worker = new Worker(`${scriptUrl}#${encodeURIComponent(wasm)}`));
-    return new Promise((resolve, reject) => {
+    // It finds the .wasm by its own address: see vite.config.ts. Passing the address after a # does not work, because
+    // the worker loses that part when the script comes from the offline cache.
+    const worker = (this.worker = new Worker(scriptUrl));
+    const ready = new Promise<Worker>((resolve, reject) => {
       worker.onerror = () => {
         const error = new Error('Stockfish stopped working.');
         reject(error);
@@ -48,27 +60,28 @@ export class Engine {
       };
       worker.onmessage = ({ data }) => {
         const line = String(data);
-        if (line === 'readyok') {
-          URL.revokeObjectURL(wasm);
-          resolve(worker);
-        } else if (line.startsWith('bestmove')) this.waiting.shift()?.resolve(line.split(' ')[1]);
+        if (line === 'readyok') resolve(worker);
+        else if (line.startsWith('bestmove')) this.waiting.shift()?.resolve(line.split(' ')[1]);
       };
       worker.postMessage('uci');
       worker.postMessage('isready');
     });
+    return withTimeout(ready);
   }
 
   /** The moves are passed along so that Stockfish sees repetitions. */
   async bestMove(fen: string, moves: string[]): Promise<string> {
     const position = `position fen ${fen}${moves.length ? ` moves ${moves.join(' ')}` : ''}`;
     const [worker, search] = await Promise.all([this.started, searchCommand()]);
-    return new Promise((resolve, reject) => {
-      // Ends a search nobody waits for any more, such as after restarting.
-      if (this.waiting.length) worker.postMessage('stop');
-      this.waiting.push({ resolve, reject });
-      worker.postMessage(position);
-      worker.postMessage(search);
-    });
+    return withTimeout(
+      new Promise((resolve, reject) => {
+        // Ends a search nobody waits for any more, such as after restarting.
+        if (this.waiting.length) worker.postMessage('stop');
+        this.waiting.push({ resolve, reject });
+        worker.postMessage(position);
+        worker.postMessage(search);
+      }),
+    );
   }
 
   close(): void {
