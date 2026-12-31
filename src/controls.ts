@@ -23,6 +23,19 @@ export function iconButton(path: string, label: string, onclick: () => void, cla
 
 export const flipButton = (onclick: () => void) => iconButton(FLIP, 'Flip board', onclick, 'quiet icon');
 
+const FIRST = 'M6 5v14M18 5l-8 7 8 7';
+const BACK = 'M15 5l-8 7 8 7';
+const FORWARD = 'M9 5l8 7-8 7';
+const LAST = 'M18 5v14M6 5l8 7-8 7';
+
+/** Buttons to look through the moves of a game: first, previous, next and last. */
+export const moveButtons = (onFirst: () => void, onBack: () => void, onForward: () => void, onLast: () => void) => [
+  iconButton(FIRST, 'First position', onFirst),
+  iconButton(BACK, 'Previous move', onBack),
+  iconButton(FORWARD, 'Next move', onForward),
+  iconButton(LAST, 'Last move', onLast),
+];
+
 export function soundButton(): HTMLElement {
   const button = h('button', { className: 'quiet icon', 'aria-label': 'Sound' });
   const show = () => {

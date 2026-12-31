@@ -39,6 +39,21 @@ export class Conversion {
     this.moves.push(uci);
   }
 
+  /** The position after the first `count` moves. */
+  positionAfter(count: number): { fen: string; check: boolean } {
+    const move = this.chess.history({ verbose: true })[count - 1];
+    return { fen: move?.after ?? this.position.fen, check: /[+#]$/.test(move?.san ?? '') };
+  }
+
+  /** The moves so far as text: "12. Nf3", "Nc6", or "12... Nc6" when black starts. */
+  get notation(): string[] {
+    let number = Number(this.position.fen.split(' ')[5]);
+    return this.chess.history({ verbose: true }).map(({ san, color }, i) => {
+      if (color === 'w') return `${number}. ${san}`;
+      return i === 0 ? `${number++}... ${san}` : (number++, san);
+    });
+  }
+
   /** Undefined while the game goes on. Draws by repetition and the fifty-move rule need no claim. */
   get result(): Result | undefined {
     const { chess } = this;

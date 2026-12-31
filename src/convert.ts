@@ -2,7 +2,7 @@ import { Chessground } from '@lichess-org/chessground';
 import type { Api } from '@lichess-org/chessground/api';
 import type { Key } from '@lichess-org/chessground/types';
 import { loadPositions } from './catalog';
-import { BOARD_OPTIONS, choosePromotion, flipButton, kingOf, soundButton } from './controls';
+import { BOARD_OPTIONS, choosePromotion, flipButton, kingOf, moveButtons, soundButton } from './controls';
 import { choosePosition, Conversion, type WinningPosition } from './conversion';
 import { app, h } from './dom';
 import { Engine } from './engine';
@@ -68,7 +68,12 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
     game.resigned = saved?.resigned ?? false;
     const { chess, player } = game;
     let active = true;
-    leave = () => (active = false);
+    leave = () => {
+      active = false;
+      document.removeEventListener('keydown', onKey);
+    };
+    /** How many moves are played on the board. Fewer than in the game while looking back. */
+    let shown = game.moves.length;
 
     const save = () => saveGame({ position, moves: game.moves, resigned: game.resigned, side: board.state.orientation });
     const flip = () => {
@@ -82,7 +87,15 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
     const detail = h('span');
     const feedback = h('div', { className: 'feedback' }, kingOf(player), h('p', { role: 'status' }, title, ' ', detail));
     const actions = h('div', { className: 'row' });
-    app().replaceChildren(header(flipButton(flip)), boardWrap, h('div', { className: 'panel' }, feedback, actions));
+    const buttons = moveButtons(
+      () => show(0),
+      () => show(shown - 1),
+      () => show(shown + 1),
+      () => show(game.moves.length),
+    );
+    const browse = h('div', { className: 'row browse', role: 'group', 'aria-label': 'Moves played' }, ...buttons);
+    const list = h('div', { className: 'notation moves' });
+    app().replaceChildren(header(flipButton(flip)), boardWrap, h('div', { className: 'panel' }, feedback, actions, browse, list));
 
     ground = Chessground(boardEl, {
       fen: chess.fen(),
@@ -92,23 +105,75 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
     });
     const board = ground;
 
+    let message: [string, string, string] = ['', '', ''];
     function say(heading: string, text: string, kind = '') {
+      message = [heading, text, kind];
+      showMessage();
+    }
+
+    function showMessage() {
+      const lookingBack = shown < game.moves.length && !game.result;
+      const [heading, text, kind] = lookingBack ? ['Looking back', 'Go to the last move to play on.', ''] : message;
       title.textContent = heading;
       detail.textContent = text;
       feedback.className = `feedback ${kind}`;
     }
 
-    /** Shows the current position. While Stockfish thinks, the player can already enter a premove. */
-    function sync() {
-      const over = game.result !== undefined;
-      const last = game.moves.at(-1);
-      board.set({
-        fen: chess.fen(),
-        turnColor: chess.turn() === 'w' ? 'white' : 'black',
-        check: chess.inCheck(),
-        lastMove: last ? ([last.slice(0, 2), last.slice(2, 4)] as Key[]) : [],
-        movable: { color: over ? undefined : player, dests: over || !game.playersTurn ? new Map() : (destinations(chess) as Map<Key, Key[]>) },
+    /** Looks back, or forward again, to the position after `count` moves. */
+    function show(count: number) {
+      const target = Math.max(0, Math.min(count, game.moves.length));
+      if (target === shown) return;
+      boardWrap.querySelector('.promotion')?.remove();
+      board.cancelMove();
+      board.cancelPremove();
+      shown = target;
+      sync();
+      showMessage();
+    }
+
+    const KEYS: Record<string, () => number> = {
+      ArrowLeft: () => shown - 1,
+      ArrowRight: () => shown + 1,
+      Home: () => 0,
+      End: () => game.moves.length,
+    };
+    function onKey(event: KeyboardEvent) {
+      const target = KEYS[event.key];
+      if (!target || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      show(target());
+    }
+    document.addEventListener('keydown', onKey);
+
+    function showMoves() {
+      const [first, back, forward, last] = buttons;
+      first.disabled = back.disabled = shown === 0;
+      forward.disabled = last.disabled = shown === game.moves.length;
+      browse.hidden = list.hidden = !game.moves.length;
+      const moves = game.notation.map((text, i) => {
+        const button = h('button', { onclick: () => show(i + 1) }, text);
+        if (i + 1 === shown) button.setAttribute('aria-current', 'true');
+        return button;
       });
+      list.replaceChildren(...moves);
+      // Scrolls the list only, never the page.
+      const current = moves[shown - 1];
+      list.scrollTop = current ? current.offsetTop - (list.clientHeight - current.offsetHeight) / 2 : 0;
+    }
+
+    /** Shows the position being looked at, normally the current one. While Stockfish thinks, the player can already enter a premove. */
+    function sync() {
+      const locked = game.result !== undefined || shown < game.moves.length;
+      const last = game.moves[shown - 1];
+      const { fen, check } = game.positionAfter(shown);
+      board.set({
+        fen,
+        turnColor: fen.split(' ')[1] === 'w' ? 'white' : 'black',
+        check,
+        lastMove: last ? ([last.slice(0, 2), last.slice(2, 4)] as Key[]) : [],
+        movable: { color: locked ? undefined : player, dests: locked || !game.playersTurn ? new Map() : (destinations(chess) as Map<Key, Key[]>) },
+      });
+      showMoves();
     }
 
     function onMove(from: Key, to: Key) {
@@ -119,6 +184,7 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
 
     function play(uci: string) {
       game.play(uci);
+      shown = game.moves.length;
       playMove(lastMoveWasCapture(chess));
       save();
       proceed();
@@ -163,10 +229,10 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
       say(heading, text, won ? 'good' : 'bad');
       const retry = h('button', { onclick: () => start(position, { position, moves: [], resigned: false, side: board.state.orientation }) }, 'Retry');
       const another = h('button', { onclick: () => next(position.id) }, 'New position');
-      const buttons = won ? [another, retry] : [retry, another];
-      buttons[0].className = 'primary';
-      actions.replaceChildren(...buttons);
-      buttons[0].focus({ preventScroll: true });
+      const choices = won ? [another, retry] : [retry, another];
+      choices[0].className = 'primary';
+      actions.replaceChildren(...choices);
+      choices[0].focus({ preventScroll: true });
     }
 
     function resign() {
