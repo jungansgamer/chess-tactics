@@ -224,12 +224,15 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
       });
     }
 
-    /** From the first good move, the rest has to follow quickly: the whole line should be worked out before playing it. */
+    /**
+     * The whole line should be worked out before playing it, so it has to follow quickly once the player says they are
+     * ready or, when starting 0 moves back, from the first good move.
+     */
     function startClock() {
       if (clock.classList.contains('running')) return;
       clock.style.animationDuration = `${LINE_SECONDS}s`;
       clock.classList.add('running');
-      later(() => showSolution("Time's up", 'Work out the whole line before your first move.'), LINE_SECONDS * 1000);
+      later(() => showSolution("Time's up", `Work out the whole line before ${lead ? "pressing I'm ready" : 'your first move'}.`), LINE_SECONDS * 1000);
     }
 
     /** Also stops an opponent move that is on its way. */
@@ -269,9 +272,7 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
     function attempt(uci: string) {
       const result = run.play(uci);
       if (result === 'wrong') {
-        void save('failed');
-        sync();
-        say('Not the best move', 'Try again.', 'bad');
+        showSolution('Not the best move', 'Here is the solution.');
       } else if (result === 'correct') {
         startClock();
         say('Good move', '', 'good');
@@ -285,10 +286,8 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
 
     function finish() {
       stopTimers();
-      const failed = recorded;
       void save('solved');
       if (replay) say('Solved!', 'Only your first attempt counts.', 'good');
-      else if (failed) say('Solved', 'Not on the first try, so it will come back soon.', 'bad');
       else say('Solved!', '', 'good');
       showResult();
     }
@@ -355,6 +354,7 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
       busy = false;
       sync(run.advance());
       say('Your turn', prompt);
+      startClock();
     }
 
     leave = () => {

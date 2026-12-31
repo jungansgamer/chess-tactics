@@ -1,6 +1,6 @@
 export const MAX_LEAD_MOVES = 8;
 
-/** Time to finish a puzzle, counting from the first good move. */
+/** Time to finish a puzzle, counting from "I'm ready", or from the first good move when starting 0 moves back. */
 export const LINE_SECONDS = 10;
 
 /**

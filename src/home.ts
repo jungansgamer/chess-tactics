@@ -113,7 +113,7 @@ async function createForm(open: boolean): Promise<HTMLElement> {
     h('div', { className: 'fields' }, field('Puzzles in set', size), field('Start moves earlier', lead)),
     field('Name', name),
     h('p', { className: 'muted' }, 'Starting earlier shows a previous position and the moves to follow in your head. It cannot be changed later.'),
-    h('p', { className: 'muted' }, `Work out the whole line first: after your first good move you have ${LINE_SECONDS} seconds to finish it.`),
+    h('p', { className: 'muted' }, `Work out the whole line first: you have ${LINE_SECONDS} seconds to finish it after your first good move or, when starting earlier, after pressing I'm ready.`),
     h('p', { className: 'muted' }, 'Failed puzzles return after 10 minutes and the next day.'),
     error,
     submit,

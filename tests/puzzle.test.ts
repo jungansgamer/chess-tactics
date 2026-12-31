@@ -15,13 +15,13 @@ test('plays the opponent move first, then follows the line', () => {
   expect(run.solved).toBe(true);
 });
 
-test('a wrong move leaves the position unchanged and can be retried', () => {
+test('a wrong move leaves the position unchanged, so the solution can be shown from there', () => {
   const run = new PuzzleRun(longLine);
   run.advance();
   const fen = run.chess.fen();
   expect(run.play('a2a3')).toBe('wrong');
   expect(run.chess.fen()).toBe(fen);
-  expect(run.play('g1f3')).toBe('correct');
+  expect(run.advance()).toBe('g1f3');
 });
 
 test('any checkmate solves the puzzle', () => {

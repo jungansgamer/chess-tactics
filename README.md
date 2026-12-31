@@ -17,7 +17,9 @@ Every push to `main` is tested and published to GitHub Pages.
 
 ## Scheduling
 
-- Failed (any wrong move, solution shown, or not finished within 10 seconds of the first good move): again after 10 minutes, then the next day.
+- Failed (any wrong move, solution shown, or not finished within 10 seconds): again after 10 minutes, then the next day.
+  A wrong move ends the attempt and the solution is shown.
+- The 10 seconds count from the first good move or, in a set that starts earlier, from pressing "I'm ready".
 - Solved: intervals grow from days to months, using FSRS.
 - Solve time is recorded and compared with your median over the set's last 50 first-try solves (once there are 10): taking
   at least twice as long shortens the interval, at most half as long extends it. The app only shows solved or failed.
