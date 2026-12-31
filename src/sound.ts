@@ -11,7 +11,15 @@ export const setMuted = (muted: boolean) => localStorage.setItem(MUTED_KEY, mute
 /** Browsers only allow audio after a tap or click, so call this directly from one. */
 export function unlockSound(): void {
   context ??= new AudioContext();
-  if (context.state !== 'running') void context.resume();
+  if (context.state !== 'running') context.resume().catch(() => {});
+}
+
+/**
+ * Phones stop the audio when the app goes to the background or a call comes in, and it stays stopped, so any tap restarts it.
+ * Touching the board gives no click event, hence touchend.
+ */
+export function keepSoundUnlocked(): void {
+  for (const type of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(type, unlockSound, { capture: true, passive: true });
 }
 
 function buffer(ctx: AudioContext, capture: boolean): AudioBuffer {
