@@ -1,3 +1,4 @@
+import type { WinningPosition } from './conversion';
 import type { Puzzle } from './puzzle';
 
 export interface Band {
@@ -37,3 +38,5 @@ export async function pickPuzzles(min: number, max: number, size: number): Promi
   }
   return pool.slice(0, size);
 }
+
+export const loadPositions = (tierId: string) => getJson<WinningPosition[]>(`../positions/${tierId}.json`);

@@ -2,36 +2,18 @@ import { Chessground } from '@lichess-org/chessground';
 import type { Api } from '@lichess-org/chessground/api';
 import type { Key } from '@lichess-org/chessground/types';
 import { addMissingLeads } from './catalog';
+import { BOARD_OPTIONS, choosePromotion, flipButton, iconButton, kingOf, soundButton } from './controls';
 import { app, h } from './dom';
 import { leadIn, PuzzleRun } from './puzzle';
 import { openHome, savedView, saveView } from './router';
 import { buildQueue, record, relativeTime, seenToday, type Outcome } from './schedule';
 import { describeSet, LINE_SECONDS, leadMovesOf } from './settings';
-import { isMuted, playMove, setMuted, unlockSound } from './sound';
+import { playMove } from './sound';
 import { statistics } from './stats';
 import * as store from './store';
 
 const REPLY_DELAY = 450;
-const PROMOTIONS = [
-  ['q', 'queen'],
-  ['r', 'rook'],
-  ['b', 'bishop'],
-  ['n', 'knight'],
-] as const;
-
-const SPEAKER = 'M4 9v6h4l5 4V5L8 9z';
-const WAVES = 'M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11';
-const CROSS = 'M17 9.5l5 5M22 9.5l-5 5';
-
 const INFO = 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v5.5M12 7.5v.01';
-
-const FLIP = 'M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4';
-
-function iconButton(path: string, label: string, onclick: () => void, className = 'icon') {
-  const button = h('button', { className, 'aria-label': label, title: label, onclick });
-  button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-  return button;
-}
 
 /** Shows which set is being played. The browser closes the popover on Escape or a tap elsewhere. */
 function infoButton(set: store.PuzzleSet, items: store.Item[], attempts: store.Attempt[]): HTMLElement[] {
@@ -46,24 +28,6 @@ function infoButton(set: store.PuzzleSet, items: store.Item[], attempts: store.A
     popover.style.right = `${document.documentElement.clientWidth - right}px`;
   });
   return [button, popover];
-}
-
-function soundButton(): HTMLElement {
-  const button = h('button', { className: 'quiet icon', 'aria-label': 'Sound' });
-  const show = () => {
-    const muted = isMuted();
-    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SPEAKER}" fill="currentColor"/><path d="${muted ? CROSS : WAVES}"/></svg>`;
-    button.setAttribute('aria-pressed', String(!muted));
-    button.title = muted ? 'Turn sound on' : 'Turn sound off';
-  };
-  button.onclick = () => {
-    setMuted(!isMuted());
-    show();
-    unlockSound();
-    playMove(false);
-  };
-  show();
-  return button;
 }
 
 /** Runs until `signal` is aborted, when another screen is opened. */
@@ -147,14 +111,12 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
     const clock = h('div', { className: 'clock', 'aria-hidden': 'true' });
     const title = h('strong');
     const detail = h('span');
-    const king = document.createElement('piece');
-    king.className = `king ${player}`;
-    const feedback = h('div', { className: 'feedback' }, h('div', { className: 'side cg-wrap', 'aria-hidden': 'true' }, king), h('p', { role: 'status' }, title, ' ', detail));
+    const feedback = h('div', { className: 'feedback' }, kingOf(player), h('p', { role: 'status' }, title, ' ', detail));
     const actions = h('div', { className: 'row' });
     const saveError = h('p', { className: 'error', role: 'alert' });
     app().className = 'train';
     app().replaceChildren(
-      header(...infoButton(set, items, attempts), iconButton(FLIP, 'Flip board', flip, 'quiet icon')),
+      header(...infoButton(set, items, attempts), flipButton(flip)),
       boardWrap,
       h('div', { className: 'panel' }, clock, feedback, actions, saveError),
     );
@@ -163,10 +125,7 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
       fen: lead?.fen ?? puzzle.fen,
       orientation: side,
       movable: { free: false, color: undefined, showDests: true, events: { after: onMove } },
-      // Castling is played by moving the king two squares, so do not offer the rook's square.
-      premovable: { additionalPremoveRequirements: ({ role, orig, dest }) => role !== 'king' || Math.abs(orig.pos[0] - dest.pos[0]) <= 2 },
-      drawable: { enabled: true },
-      animation: { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200 },
+      ...BOARD_OPTIONS,
     });
     const board = ground;
 
@@ -256,27 +215,8 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
     function onMove(from: Key, to: Key) {
       // The board reports moves with a small delay, so time may have just run out.
       if (busy) return;
-      if (run.isPromotion(from, to)) choosePromotion(from, to);
+      if (run.isPromotion(from, to)) choosePromotion(boardWrap, player, (letter) => attempt(from + to + letter), () => sync());
       else attempt(from + to);
-    }
-
-    function choosePromotion(from: Key, to: Key) {
-      const close = (action: () => void) => () => {
-        overlay.remove();
-        action();
-      };
-      const overlay = h(
-        'div',
-        { className: 'promotion cg-wrap', role: 'dialog', 'aria-label': 'Promote to' },
-        ...PROMOTIONS.map(([letter, role]) => {
-          const piece = document.createElement('piece');
-          piece.className = `${role} ${player}`;
-          return h('button', { 'aria-label': role, onclick: close(() => attempt(from + to + letter)) }, piece);
-        }),
-        h('button', { className: 'quiet', onclick: close(() => sync()) }, 'Cancel'),
-      );
-      boardWrap.append(overlay);
-      overlay.querySelector('button')!.focus();
     }
 
     function attempt(uci: string) {

@@ -10,12 +10,14 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "puzzles": "node scripts/build-puzzles.mjs && node scripts/add-lead.mjs"
+    "puzzles": "node scripts/build-puzzles.mjs && node scripts/add-lead.mjs",
+    "positions": "node scripts/build-positions.mjs"
   },
   "dependencies": {
     "@lichess-org/chessground": "^10.5.0",
     "chess.js": "^1.4.0",
     "idb": "^8.0.4",
+    "stockfish": "^19.0.2",
     "ts-fsrs": "^6.0.1"
   },
   "devDependencies": {

@@ -1,9 +1,10 @@
 import { loadBands, pickPuzzles } from './catalog';
 import { app, h } from './dom';
-import { openTraining, trainingSetId } from './router';
+import { isHome, openConverting, openTraining } from './router';
 import { describeSet, LINE_SECONDS, MAX_LEAD_MOVES } from './settings';
 import { statistics } from './stats';
 import * as store from './store';
+import { describeTier, TIERS } from './tiers';
 import { reloadIfUpdated } from './update';
 
 export async function showHome(message = ''): Promise<void> {
@@ -11,19 +12,20 @@ export async function showHome(message = ''): Promise<void> {
   const sets = await store.listSets();
   const cards = await Promise.all(sets.map(setCard));
   const form = await createForm(sets.length === 0);
-  // Training may have been opened in the meantime.
-  if (trainingSetId() !== undefined) return;
+  // Another screen may have been opened in the meantime.
+  if (!isHome()) return;
   app().className = 'home';
   app().replaceChildren(
     h('h1', {}, 'Chess Tactics'),
     h('p', { className: 'message', role: 'status' }, message),
     ...cards,
     form,
+    convertCard(),
     backup(sets.length > 0),
     h(
       'footer',
       {},
-      'Puzzles from the ',
+      'Puzzles and games from the ',
       h('a', { href: 'https://database.lichess.org/#puzzles', target: '_blank', rel: 'noopener' }, 'Lichess database'),
       ' (CC0).',
     ),
@@ -55,6 +57,20 @@ async function setCard(set: store.PuzzleSet): Promise<HTMLElement> {
         },
         'Delete',
       ),
+    ),
+  );
+}
+
+function convertCard(): HTMLElement {
+  return h(
+    'section',
+    { className: 'card' },
+    h('h2', {}, 'Convert the win'),
+    h('p', { className: 'muted' }, 'Play a winning position from a real game against Stockfish. Choose how far ahead you start:'),
+    h(
+      'div',
+      { className: 'tiers' },
+      ...TIERS.map((tier) => h('button', { onclick: () => openConverting(tier.id) }, h('strong', {}, tier.name), ' ', h('span', {}, describeTier(tier)))),
     ),
   );
 }

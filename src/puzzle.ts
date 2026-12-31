@@ -1,4 +1,5 @@
-import { Chess, type Square } from 'chess.js';
+import { Chess } from 'chess.js';
+import { destinations, isPromotion, lastMoveWasCapture, playUci } from './moves';
 
 export interface Puzzle {
   id: string;
@@ -96,19 +97,15 @@ export class PuzzleRun {
   }
 
   isPromotion(from: string, to: string): boolean {
-    return this.chess.moves({ square: from as Square, verbose: true }).some((m) => m.to === to && m.promotion);
+    return isPromotion(this.chess, from, to);
   }
 
   lastMoveWasCapture(): boolean {
-    return this.chess.history({ verbose: true }).at(-1)?.captured !== undefined;
+    return lastMoveWasCapture(this.chess);
   }
 
   destinations(): Map<string, string[]> {
-    const dests = new Map<string, string[]>();
-    for (const m of this.chess.moves({ verbose: true })) {
-      dests.set(m.from, [...(dests.get(m.from) ?? []), m.to]);
-    }
-    return dests;
+    return destinations(this.chess);
   }
 
   private step() {
@@ -117,6 +114,6 @@ export class PuzzleRun {
   }
 
   private apply(uci: string) {
-    this.chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    playUci(this.chess, uci);
   }
 }

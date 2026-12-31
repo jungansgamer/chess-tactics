@@ -22,7 +22,8 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png}', 'puzzles/index.json'],
+        // Includes Stockfish (.wasm), just under the 2 MiB allowed per file.
+        globPatterns: ['**/*.{js,css,html,png,wasm}', 'puzzles/index.json', 'positions/*.json'],
         // Bands are kept for offline use, but a newer version wins when there is a connection.
         runtimeCaching: [
           {

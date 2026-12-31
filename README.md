@@ -33,6 +33,30 @@ Every push to `main` is tested and published to GitHub Pages.
 A set can start its puzzles up to 8 moves before the tactic, showing the moves to follow mentally. This is chosen when
 creating the set and stays fixed.
 
+## Convert the win
+
+Play a winning position from a real game against Stockfish, as the winning side and moving first. Only checkmate counts:
+a draw does not. You can resign at any time, and retry the same position as often as you like.
+
+| Tier        | Advantage    |
+| ----------- | ------------ |
+| Trivial     | +9 or more   |
+| Easy        | +5 to +9     |
+| Not so easy | +3 to +5     |
+| Hard        | +2 to +3     |
+
+Stockfish counts +1 as an even chance to win between engines, so even the hard ones are won with good play. Positions
+where only one move keeps the advantage are left out. A position does not come back until you have seen its whole tier.
+
+Stockfish runs on your device and also works offline. It is the lite,
+single-threaded build of [Stockfish.js](https://github.com/nmrugg/stockfish.js).
+
+`public/positions` holds the positions, taken from the games of the puzzles below. To refresh them, run
+`npm run positions` after `npm run puzzles`. It adds what is missing, so delete the files first to start again.
+
+To save battery, Stockfish looks at no more than 20,000 positions per move, a small fraction of a second of work. Only when
+the browser reports that the device is plugged in (Chrome and Edge can, Safari and Firefox cannot) does it think for a second.
+
 ## Puzzles
 
 `public/puzzles` holds up to 1000 puzzles per 100 rating points, taken from the
@@ -44,4 +68,5 @@ first time and can be interrupted; run `node scripts/add-lead.mjs` to continue i
 
 ## License
 
-GPL-3.0-or-later, because the board is [chessground](https://github.com/lichess-org/chessground).
+GPL-3.0-or-later, because the board is [chessground](https://github.com/lichess-org/chessground) and the engine is
+[Stockfish](https://github.com/official-stockfish/Stockfish).

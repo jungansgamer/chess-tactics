@@ -2,10 +2,12 @@ import '@lichess-org/chessground/assets/chessground.base.css';
 import '@lichess-org/chessground/assets/chessground.brown.css';
 import '@lichess-org/chessground/assets/chessground.cburnett.css';
 import './style.css';
+import { convert } from './convert';
 import { showHome } from './home';
-import { openHome, startRouter, trainingSetId } from './router';
+import { convertingTierId, isHome, openHome, startRouter, trainingSetId } from './router';
 import { keepSoundUnlocked } from './sound';
 import { getSet } from './store';
+import { TIERS } from './tiers';
 import { train } from './train';
 import { keepUpdated } from './update';
 
@@ -18,9 +20,10 @@ async function showScreen(): Promise<void> {
   current.abort();
   current = new AbortController();
   const { signal } = current;
-  const setId = trainingSetId();
-  if (setId === undefined) return showHome();
-  const set = await getSet(setId);
+  if (isHome()) return showHome();
+  const tier = TIERS.find((t) => t.id === convertingTierId());
+  if (tier) return convert(tier, signal);
+  const set = await getSet(trainingSetId() ?? '');
   if (signal.aborted) return;
   if (set) await train(set, signal);
   // The set was deleted, or belongs to another device.
