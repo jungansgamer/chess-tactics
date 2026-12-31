@@ -94,7 +94,7 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
       () => show(game.moves.length),
     );
     const browse = h('div', { className: 'row browse', role: 'group', 'aria-label': 'Moves played' }, ...buttons);
-    const list = h('div', { className: 'notation moves' });
+    const list = h('div', { className: 'moves' });
     app().replaceChildren(header(flipButton(flip)), boardWrap, h('div', { className: 'panel' }, feedback, actions, browse, list));
 
     ground = Chessground(boardEl, {
@@ -150,12 +150,18 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
       first.disabled = back.disabled = shown === 0;
       forward.disabled = last.disabled = shown === game.moves.length;
       browse.hidden = list.hidden = !game.moves.length;
-      const moves = game.notation.map((text, i) => {
-        const button = h('button', { onclick: () => show(i + 1) }, text);
-        if (i + 1 === shown) button.setAttribute('aria-current', 'true');
+      const moves: HTMLElement[] = [];
+      const cell = (san?: string) => {
+        if (!san) return h('span', {}, '…');
+        const count = moves.length + 1;
+        const button = h('button', { onclick: () => show(count) }, san);
+        if (count === shown) button.setAttribute('aria-current', 'true');
+        moves.push(button);
         return button;
-      });
-      list.replaceChildren(...moves);
+      };
+      list.replaceChildren(
+        ...game.turns.map(({ number, white, black }) => h('div', {}, h('span', {}, `${number}.`), cell(white), black ? cell(black) : null)),
+      );
       // Scrolls the list only, never the page.
       const current = moves[shown - 1];
       list.scrollTop = current ? current.offsetTop - (list.clientHeight - current.offsetHeight) / 2 : 0;

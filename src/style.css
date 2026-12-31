@@ -75,9 +75,11 @@ header .tools { display: flex; margin-right: -10px; }
 .browse { flex-wrap: nowrap; }
 .browse[hidden], .moves[hidden] { display: none; }
 .browse .icon { flex: 0 1 64px; min-width: 0; display: grid; place-items: center; }
-/* A few lines, scrolling to the move on the board. */
-.moves { position: relative; max-height: 132px; overflow-y: auto; font-size: 1rem; line-height: 1.4; }
-.moves button { min-height: 32px; padding: 3px 6px; border-color: transparent; }
+/* A few turns, one per row, scrolling to the move on the board. */
+.moves { position: relative; max-height: 132px; margin-top: 12px; overflow-y: auto; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.moves div { display: grid; grid-template-columns: 3rem 6rem 6rem; align-items: center; }
+.moves span { color: var(--muted); padding: 0 6px; }
+.moves button { min-height: 32px; padding: 3px 6px; border-color: transparent; text-align: left; }
 .moves button[aria-current] { background: var(--accent); color: var(--on-accent); }
 .promotion { position: absolute; inset: 0; z-index: 20; width: auto; height: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; align-content: center; background: rgb(0 0 0 / 0.6); }
 .promotion button { background: #d9c9a8; }

@@ -28,12 +28,12 @@ test('draws do not convert the win', () => {
 
 test('the moves can be listed and looked back at', () => {
   const white = new Conversion(at('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 30'), ['a1a7', 'h7h6', 'a7a8']);
-  expect(white.notation).toEqual(['30. Ra7', 'h6', '31. Ra8+']);
+  expect(white.turns).toEqual([{ number: 30, white: 'Ra7', black: 'h6' }, { number: 31, white: 'Ra8+' }]);
   expect(white.positionAfter(0)).toEqual({ fen: white.position.fen, check: false });
   expect(white.positionAfter(2).fen).toContain('6k1/R4pp1/7p/8/8/8/5PPP/6K1 w');
   expect(white.positionAfter(3)).toEqual({ fen: white.chess.fen(), check: true });
   const black = new Conversion(at('r5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 30'), ['a8a2', 'h2h3']);
-  expect(black.notation).toEqual(['30... Ra2', '31. h3']);
+  expect(black.turns).toEqual([{ number: 30, black: 'Ra2' }, { number: 31, white: 'h3' }]);
 });
 
 test('resigning ends the game', () => {

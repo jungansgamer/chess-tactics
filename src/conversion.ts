@@ -16,6 +16,12 @@ export interface Result {
   text: string;
 }
 
+export interface Turn {
+  number: number;
+  white?: string;
+  black?: string;
+}
+
 /** One game from a winning position: knows the rules and how it ended, nothing about UI or Stockfish. */
 export class Conversion {
   readonly chess: Chess;
@@ -45,13 +51,16 @@ export class Conversion {
     return { fen: move?.after ?? this.position.fen, check: /[+#]$/.test(move?.san ?? '') };
   }
 
-  /** The moves so far as text: "12. Nf3", "Nc6", or "12... Nc6" when black starts. */
-  get notation(): string[] {
+  /** The moves so far, one entry per move number. The first has no white move when black starts. */
+  get turns(): Turn[] {
+    const turns: Turn[] = [];
     let number = Number(this.position.fen.split(' ')[5]);
-    return this.chess.history({ verbose: true }).map(({ san, color }, i) => {
-      if (color === 'w') return `${number}. ${san}`;
-      return i === 0 ? `${number++}... ${san}` : (number++, san);
-    });
+    for (const { san, color } of this.chess.history({ verbose: true })) {
+      if (color === 'w') turns.push({ number: number++, white: san });
+      else if (turns.length) turns[turns.length - 1].black = san;
+      else turns.push({ number: number++, black: san });
+    }
+    return turns;
   }
 
   /** Undefined while the game goes on. Draws by repetition and the fifty-move rule need no claim. */
