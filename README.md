@@ -27,6 +27,8 @@ Every push to `main` is tested and published to GitHub Pages.
   practice, and solving one again on the same day does not change its schedule.
 - Replay move button: shows the opponent's first move again, until you make yours. It does not stop the 10 seconds.
 - Retry button after a puzzle: practice only, it does not change the schedule.
+- Play Stockfish button after a puzzle: plays it as a normal game from your first move, with Stockfish answering whatever
+  you play, until checkmate or a draw. It does not change the schedule either.
 
 ## Starting earlier
 

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { leadIn, PuzzleRun } from '../src/puzzle';
+import { Conversion } from '../src/conversion';
+import { leadIn, PuzzleRun, tacticPosition } from '../src/puzzle';
 
 const base = { id: 'x', rating: 1500 };
 // Black pushes a pawn, then both Ra8 and Rb8 are back-rank mates; only Ra8 is listed.
@@ -82,4 +83,11 @@ test('the lead-in stops at the start of the game', () => {
 test('there is no lead-in when it is off or the moves are unknown', () => {
   expect(leadIn(withLead, 0)).toBeNull();
   expect(leadIn(longLine, 3)).toBeNull();
+});
+
+test('a puzzle can be played as a game, starting with the player', () => {
+  const game = new Conversion(tacticPosition(twoMates));
+  expect(game.player).toBe('white');
+  game.play('b1b8');
+  expect(game.result).toMatchObject({ won: true });
 });

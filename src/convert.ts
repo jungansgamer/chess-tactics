@@ -3,11 +3,11 @@ import type { Api } from '@lichess-org/chessground/api';
 import type { Key } from '@lichess-org/chessground/types';
 import { loadPositions } from './catalog';
 import { BOARD_OPTIONS, choosePromotion, flipButton, kingOf, moveButtons, soundButton } from './controls';
-import { choosePosition, Conversion, type WinningPosition } from './conversion';
+import { choosePosition, Conversion, type StartPosition, type WinningPosition } from './conversion';
 import { app, h } from './dom';
 import { Engine } from './engine';
 import { destinations, isPromotion, lastMoveWasCapture } from './moves';
-import { openHome, savedGame, saveGame, type SavedGame } from './router';
+import { goBack, savedGame, saveGame, type SavedGame } from './router';
 import { playMove } from './sound';
 import type { Tier } from './tiers';
 
@@ -22,8 +22,11 @@ function seenPositions(): Set<string> {
   }
 }
 
-/** Plays winning positions against Stockfish until `signal` is aborted, when another screen is opened. */
-export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
+/**
+ * Plays against Stockfish until `signal` is aborted, when another screen is opened: winning positions of `tier` or,
+ * without one, the saved game of a puzzle.
+ */
+export async function convert(tier: Tier | undefined, signal: AbortSignal): Promise<void> {
   let ground: Api | undefined;
   // Loads while the player looks at the first position.
   let engine = new Engine();
@@ -38,9 +41,10 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
   // Also gives this screen the layout of training, and keeps an update from reloading the page during a game.
   app().className = 'train';
   const header = (...tools: HTMLElement[]) =>
-    h('header', {}, h('button', { className: 'quiet', onclick: openHome }, '← Home'), h('div', { className: 'tools' }, ...tools, soundButton()));
+    h('header', {}, h('button', { className: 'quiet', onclick: goBack }, tier ? '← Home' : '← Puzzles'), h('div', { className: 'tools' }, ...tools, soundButton()));
 
   async function next(last?: string) {
+    if (!tier) return goBack();
     try {
       const positions = await loadPositions(tier.id);
       if (signal.aborted) return;
@@ -61,7 +65,7 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
     }
   }
 
-  function start(position: WinningPosition, saved?: SavedGame) {
+  function start(position: StartPosition | WinningPosition, saved?: SavedGame) {
     leave();
     ground?.destroy();
     const game = new Conversion(position, saved?.moves);
@@ -251,13 +255,14 @@ export async function convert(tier: Tier, signal: AbortSignal): Promise<void> {
       keep.focus({ preventScroll: true });
     }
     const restartButton = h('button', { onclick: () => leaveGame('Yes, restart', restart) }, 'Restart');
-    const newButton = h('button', { onclick: () => leaveGame('Yes, new position', another) }, 'New position');
+    const newButton = h('button', { onclick: () => leaveGame(tier ? 'Yes, new position' : 'Yes, next puzzle', another) }, tier ? 'New position' : 'Next puzzle');
     const showActions = () => actions.replaceChildren(restartButton, newButton);
 
     showActions();
     save();
     proceed();
-    if (!game.moves.length && !game.result) say(`You play ${player}`, `${tier.name}: you are at +${(position.cp / 100).toFixed(1)}. Win it.`);
+    const goal = tier && 'cp' in position ? `${tier.name}: you are at +${(position.cp / 100).toFixed(1)}. Win it.` : 'Find the tactic, then play on to the end.';
+    if (!game.moves.length && !game.result) say(`You play ${player}`, goal);
   }
 
   const saved = savedGame();

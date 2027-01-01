@@ -4,7 +4,7 @@ import '@lichess-org/chessground/assets/chessground.cburnett.css';
 import './style.css';
 import { convert } from './convert';
 import { showHome } from './home';
-import { convertingTierId, isHome, openHome, startRouter, trainingSetId } from './router';
+import { convertingTierId, goBack, isHome, playingPuzzleId, savedGame, startRouter, trainingSetId } from './router';
 import { keepSoundUnlocked } from './sound';
 import { getSet } from './store';
 import { TIERS } from './tiers';
@@ -23,11 +23,12 @@ async function showScreen(): Promise<void> {
   if (isHome()) return showHome();
   const tier = TIERS.find((t) => t.id === convertingTierId());
   if (tier) return convert(tier, signal);
+  if (playingPuzzleId() !== undefined && savedGame()) return convert(undefined, signal);
   const set = await getSet(trainingSetId() ?? '');
   if (signal.aborted) return;
   if (set) await train(set, signal);
-  // The set was deleted, or belongs to another device.
-  else openHome();
+  // The set was deleted, or the address comes from another device.
+  else goBack();
 }
 
 startRouter(() => void showScreen());

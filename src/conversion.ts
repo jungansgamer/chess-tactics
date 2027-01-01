@@ -1,11 +1,14 @@
 import { Chess } from 'chess.js';
 import { playUci } from './moves';
 
-/** The side to move is the one winning. */
-export interface WinningPosition {
-  /** The Lichess game it comes from. */
+/** The player has the side to move. */
+export interface StartPosition {
   id: string;
   fen: string;
+}
+
+/** The side to move is the one winning. The id is the Lichess game it comes from. */
+export interface WinningPosition extends StartPosition {
   /** Stockfish's evaluation for the side to move, in centipawns. */
   cp: number;
 }
@@ -22,14 +25,14 @@ export interface Turn {
   black?: string;
 }
 
-/** One game from a winning position: knows the rules and how it ended, nothing about UI or Stockfish. */
+/** One game from a winning position or a puzzle: knows the rules and how it ended, nothing about UI or Stockfish. */
 export class Conversion {
   readonly chess: Chess;
   readonly player: 'white' | 'black';
   /** UCI moves played so far. */
   readonly moves: string[] = [];
 
-  constructor(readonly position: WinningPosition, moves: string[] = []) {
+  constructor(readonly position: StartPosition, moves: string[] = []) {
     this.chess = new Chess(position.fen);
     this.player = this.chess.turn() === 'w' ? 'white' : 'black';
     moves.forEach((uci) => this.play(uci));

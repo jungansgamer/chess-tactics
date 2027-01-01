@@ -1,4 +1,4 @@
-import type { WinningPosition } from './conversion';
+import type { StartPosition, WinningPosition } from './conversion';
 
 /**
  * The address tells which screen is shown, so a refresh stays on it and the back button works.
@@ -6,6 +6,7 @@ import type { WinningPosition } from './conversion';
  */
 const TRAIN = '#/train/';
 const CONVERT = '#/convert/';
+const PLAY = '#/play/';
 
 let render = () => {};
 let closing = false;
@@ -35,20 +36,25 @@ export const trainingSetId = () => after(TRAIN);
 /** The tier of the win being converted, or undefined on another screen. */
 export const convertingTierId = () => after(CONVERT);
 
-export const isHome = () => trainingSetId() === undefined && convertingTierId() === undefined;
+/** The puzzle being played against Stockfish, or undefined on another screen. */
+export const playingPuzzleId = () => after(PLAY);
 
-function open(address: string): void {
-  history.pushState({ fromHome: true }, '', address);
+export const isHome = () => trainingSetId() === undefined && convertingTierId() === undefined && playingPuzzleId() === undefined;
+
+function open(address: string, state = {}): void {
+  history.pushState({ canGoBack: true, ...state }, '', address);
   render();
 }
 
 export const openTraining = (setId: string) => open(TRAIN + encodeURIComponent(setId));
 export const openConverting = (tierId: string) => open(CONVERT + encodeURIComponent(tierId));
+export const openPlaying = (game: SavedGame) => open(PLAY + encodeURIComponent(game.position.id), { game });
 
-export function openHome(): void {
+/** Returns to the screen this one was opened from: home, or training when playing a puzzle. */
+export function goBack(): void {
   // Going back, when possible, keeps the history from growing. A second tap meanwhile must not leave the app.
   if (closing) return;
-  if (history.state?.fromHome) {
+  if (history.state?.canGoBack) {
     closing = true;
     history.back();
   } else {
@@ -67,9 +73,9 @@ export interface View {
 export const savedView = (): View | undefined => history.state?.view;
 export const saveView = (view: View) => history.replaceState({ ...history.state, view }, '');
 
-/** A win being converted, with everything needed to go on after a refresh. */
+/** A game against Stockfish, with everything needed to go on after a refresh. */
 export interface SavedGame {
-  position: WinningPosition;
+  position: StartPosition | WinningPosition;
   /** UCI moves played from there. */
   moves: string[];
   side: 'white' | 'black';

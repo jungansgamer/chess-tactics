@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import type { StartPosition } from './conversion';
 import { destinations, isPromotion, lastMoveWasCapture, playUci } from './moves';
 
 export interface Puzzle {
@@ -37,6 +38,13 @@ export function leadIn(puzzle: Puzzle, fullMoves: number): LeadIn | null {
     else notation[notation.length - 1] += ` ${san}`;
   });
   return { fen, notation };
+}
+
+/** Where the player's first move is due, to play the puzzle as a normal game. */
+export function tacticPosition(puzzle: Puzzle): StartPosition {
+  const run = new PuzzleRun(puzzle);
+  run.advance();
+  return { id: puzzle.id, fen: run.chess.fen() };
 }
 
 export type MoveResult = 'wrong' | 'correct' | 'solved';

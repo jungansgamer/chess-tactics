@@ -4,8 +4,8 @@ import type { Key } from '@lichess-org/chessground/types';
 import { addMissingLeads } from './catalog';
 import { BOARD_OPTIONS, choosePromotion, flipButton, iconButton, kingOf, soundButton } from './controls';
 import { app, h } from './dom';
-import { leadIn, PuzzleRun } from './puzzle';
-import { openHome, savedView, saveView } from './router';
+import { leadIn, PuzzleRun, tacticPosition } from './puzzle';
+import { goBack, openPlaying, savedView, saveView } from './router';
 import { buildQueue, record, relativeTime, seenToday, type Outcome } from './schedule';
 import { describeSet, LINE_SECONDS, leadMovesOf } from './settings';
 import { playMove } from './sound';
@@ -54,7 +54,7 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
     ground?.destroy();
   });
   const header = (...tools: HTMLElement[]) =>
-    h('header', {}, h('button', { className: 'quiet', onclick: openHome }, '← Sets'), h('div', { className: 'tools' }, ...tools, soundButton()));
+    h('header', {}, h('button', { className: 'quiet', onclick: goBack }, '← Sets'), h('div', { className: 'tools' }, ...tools, soundButton()));
 
   /** What was on screen before a refresh. Only for the first puzzle: one that returns later gets a new side. */
   let refreshed = savedView();
@@ -67,7 +67,7 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
     const item = buildQueue(items, new Date()).next;
     // The screen does not tell whether the puzzle was seen before: that would be a hint.
     if (item) present(item);
-    else openHome();
+    else goBack();
   }
 
   /** With `replay`, shows a puzzle again, from the given side, without recording the result. */
@@ -276,8 +276,10 @@ export async function train(set: store.PuzzleSet, signal: AbortSignal): Promise<
         board.destroy();
         present(item, side);
       };
+      const playOn = () => openPlaying({ position: tacticPosition(puzzle), moves: [], side: board.state.orientation });
       actions.replaceChildren(button, h('button', { onclick: retry }, 'Retry'));
       if (!run.solved) actions.append(solutionButton);
+      actions.append(h('button', { onclick: playOn }, 'Play Stockfish'));
       button.focus({ preventScroll: true });
     }
 
